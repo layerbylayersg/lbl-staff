@@ -440,6 +440,7 @@
   .spjobs li.sprow{display:block} .sptop{display:flex;align-items:center;gap:10px;justify-content:space-between} .sprow.late{border-color:#F09595}
   .spsteps{display:flex;gap:4px;margin-top:10px} .spstep{flex:1;min-width:0} .spstep span{display:block;height:5px;border-radius:3px;background:var(--surface-2)} .spstep small{display:block;font-size:11px;color:var(--ink-2);margin-top:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .spstep.done span{background:#1D9E75} .spstep.done small{color:#0F6E56} .spstep.cur span{background:#97C459} .spstep.cur small{color:var(--ink);font-weight:600} .spstep.bad span{background:#E24B4A} .spstep.bad small{color:#A32D2D;font-weight:600}
+  button.mini.cancelbtn{color:#A32D2D;border-color:#F09595;background:transparent} button.mini.cancelbtn:hover{background:#FCEBEB}
   @media (max-width:520px){ .sptop{flex-direction:column;align-items:stretch} .sptop button{width:100%} }
   .dashhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:0 0 14px}
   .dashhead h1{margin:0;font-size:22px} .dashhead span{font-size:13.5px;color:var(--ink-2)}
@@ -3981,13 +3982,13 @@ function homeJobRow(j, showTech){
       (tags ? '<div class="reqtags">' + tags + '</div>' : '') +
       (tripOf(j) && (!showTech || NAV_OPEN[j.quoteNo]) ? navBlock(j, showTech) : '') +
       (showTech && tripOf(j) && !NAV_OPEN[j.quoteNo] ? '<div class="navbtns"><button type="button" class="navchip" data-navtoggle="' + esc(j.quoteNo) + '" aria-expanded="false">' + navSvg("pin") + 'Address</button></div>' : '') +
-      '</div><div class="jlbtns">' +
+      '</div><div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') +
     '<button type="button" class="' + (!showTech || isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></li>';
 }
 function homeReqRow(r){
   return '<li><div class="jlmain"><b>' + esc(r.quoteNo) + '</b> · ' + esc(r.name || "") + '<small>' + esc(r.machine || r.type || "Job request") + '</small>' +
       '<div class="reqtags"><i class="reqtag">Unassigned</i><i class="reqtag warn">New</i>' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') + '</div></div>' +
-    '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></li>';
+    '<div class="jlbtns">' + (SESSION && SESSION.admin ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>';
 }
 const homeGroup = (title, rows) => rows.length ? '<h3 class="homegrp">' + esc(title) + ' <span>' + rows.length + '</span></h3><ul class="joblist">' + rows.join("") + '</ul>' : '';
 // Jobs › "By specialist" tab: each MDR specialist's open jobs, Confirmed (to collect) above In Progress (collected),
@@ -3999,6 +4000,8 @@ const specCol = n => { if(n === "Unassigned") return ["#F1EFE8","#444441"]; let 
 const specIni = n => n === "Unassigned" ? "?" : n.split(/\s+/).map(s => s[0] || "").join("").slice(0, 2).toUpperCase();
 const specAv = (n, big) => { const c = specCol(n); return '<span class="spav' + (big ? ' big' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '" aria-hidden="true">' + esc(specIni(n)) + '</span>'; };
 const SPEC_SECT = { New: ["#EF9F27", "New request", "not taken yet"], Confirmed: ["#378ADD", "To collect", "accepted, not collected yet"], "In Progress": ["#1D9E75", "Collected", "in progress, being serviced"] };
+const canCancel = j => !!(SESSION && (SESSION.admin || isMine(j)));
+const cancelBtn = (no, label) => '<button type="button" class="mini cancelbtn" data-canceljob="' + esc(no) + '" data-label="' + esc(label || "") + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === no ? 'Cancelling…' : 'Cancel job') + '</button>';
 function specSteps(j, isReq){
   const lead = (DASH.data && DASH.data.leadDays) || 7, late = !isReq && jobDays(j) > lead;
   const onsite = !isReq && isOnsiteJob(j);
@@ -4015,12 +4018,12 @@ function specJobRow(j){
   const trip = tripOf(j) ? '<i class="reqtag warn">' + tripOf(j).label + '</i>' : isOnsiteJob(j) ? '<i class="reqtag">On-site</i>' : '';
   return '<li class="sprow' + (late ? ' late' : '') + '"><div class="sptop"><div class="jlmain"><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') +
       '<small>' + esc(jobMachine(j) || j.serviceType || "") + ' · ' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</small></div>' +
-      '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div>' + specSteps(j) + '</li>';
+      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + specSteps(j) + '</li>';
 }
 function specReqRow(r){
   return '<li class="sprow"><div class="sptop"><div class="jlmain"><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
       '<small>' + esc(r.machine || r.type || "Job request") + ' · ' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</small></div>' +
-      '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div>' + specSteps(r, true) + '</li>';
+      '<div class="jlbtns">' + (SESSION && SESSION.admin ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></div>' + specSteps(r, true) + '</li>';
 }
 function specHtml(open, waiting){
   if(waiting !== null) return waiting;
@@ -4184,6 +4187,18 @@ document.getElementById("dashPane").addEventListener("click", e => {
       else { REQ.msg = o.message || "Could not take the job."; REQ.kind = "err"; loadRequests(); }
       renderDash();
     }).catch(() => { REQ.busy = ""; REQ.msg = "Not taken: no connection? Try again."; REQ.kind = "err"; renderDash(); });
+    return;
+  }
+  if(b.dataset.canceljob){
+    const no = b.dataset.canceljob, what = b.dataset.label || "";
+    if(!confirm("Cancel job " + no + (what ? "\n" + what : "") + "?\n\nIts status becomes Cancelled and it disappears from the job list. Only do this if the customer cancelled or it is a duplicate.")) return;
+    REQ.busy = no; REQ.msg = ""; renderDash();
+    callSheet({ action: "cancelJob", quoteNo: no }).then(async o => {
+      REQ.busy = "";
+      if(o.result === "success"){ REQ.msg = no + " is cancelled."; REQ.kind = "ok"; try{ await loadJobs(); }catch(e){} loadRequests(); }
+      else { REQ.msg = o.message || "Could not cancel the job."; REQ.kind = "err"; }
+      renderDash();
+    }).catch(() => { REQ.busy = ""; REQ.msg = "Not cancelled: no connection? Try again."; REQ.kind = "err"; renderDash(); });
     return;
   }
   if(b.dataset.release){
