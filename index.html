@@ -428,6 +428,19 @@
   .navchip svg{width:14px;height:14px;flex:none} .navchip.go{background:var(--green-wash);border-color:transparent;color:var(--green-ink)}
   .joblist button.navchip{min-height:32px;width:auto;cursor:pointer}
   @media (max-width:520px){ .joblist li{flex-direction:column;align-items:stretch} .jlbtns{flex-direction:column} .joblist .jlbtns button{width:100%} }
+  .spstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 12px} .spstats div{background:var(--surface-2);border-radius:12px;padding:8px 4px;text-align:center}
+  .spstats b{display:block;font-size:20px} .spstats b.bad{color:#c0392b} .spstats span{font-size:12px;color:var(--ink-2)}
+  .spchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin-bottom:8px} .spchips button{flex:none;position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px 4px 4px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-size:13px;cursor:pointer}
+  .spchips button[data-specwho="all"]{padding-left:12px} .spchips button[aria-selected="true"]{background:#E6F1FB;border-color:#85B7EB;color:#0C447C}
+  .spav{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none} .spav.big{width:36px;height:36px;font-size:13px}
+  .spdot{position:absolute;top:2px;left:22px;width:9px;height:9px;border-radius:50%;background:#E24B4A;border:2px solid #fff}
+  .spcard{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .sphd{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink)} .spnm{flex:1;min-width:0} .spnm b{font-size:15px} .spnm small{display:block;font-size:12px;color:var(--ink-2)} .spchev{color:var(--ink-2);font-size:18px}
+  .splbl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--ink-2);margin:14px 0 8px} .splbl i{width:9px;height:9px;border-radius:50%;display:inline-block} .splbl em{font-style:normal;font-weight:400;font-size:12px}
+  .spjobs li.sprow{display:block} .sptop{display:flex;align-items:center;gap:10px;justify-content:space-between} .sprow.late{border-color:#F09595}
+  .spsteps{display:flex;gap:4px;margin-top:10px} .spstep{flex:1;min-width:0} .spstep span{display:block;height:5px;border-radius:3px;background:var(--surface-2)} .spstep small{display:block;font-size:11px;color:var(--ink-2);margin-top:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .spstep.done span{background:#1D9E75} .spstep.done small{color:#0F6E56} .spstep.cur span{background:#97C459} .spstep.cur small{color:var(--ink);font-weight:600} .spstep.bad span{background:#E24B4A} .spstep.bad small{color:#A32D2D;font-weight:600}
+  @media (max-width:520px){ .sptop{flex-direction:column;align-items:stretch} .sptop button{width:100%} }
   .dashhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:0 0 14px}
   .dashhead h1{margin:0;font-size:22px} .dashhead span{font-size:13.5px;color:var(--ink-2)}
   .dashgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -3938,7 +3951,7 @@ function navTags(j){
 let NAV_OPEN = {}; // job rows on All with the address shown
 /* ---------- Home: jobs. Current = my open jobs by next step; All = everyone's open jobs, New requests included ---------- */
 // Quoted / Pending / Pending Payment jobs join "All" once the Apps Script lists them (planned "allJobs" action).
-let HOME_TAB = lsGet("lbl-home-tab") === "all" ? "all" : "current";
+let HOME_TAB = ["all", "spec"].includes(lsGet("lbl-home-tab")) ? lsGet("lbl-home-tab") : "current";
 // Business days (Mon to Fri) from an ISO date (yyyy-mm-dd) to today.
 function bizDaysSince(iso){
   if(!/^\d{4}-\d{2}-\d{2}/.test(iso || "")) return 0;
@@ -3977,6 +3990,66 @@ function homeReqRow(r){
     '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></li>';
 }
 const homeGroup = (title, rows) => rows.length ? '<h3 class="homegrp">' + esc(title) + ' <span>' + rows.length + '</span></h3><ul class="joblist">' + rows.join("") + '</ul>' : '';
+// Jobs › "By specialist" tab: each MDR specialist's open jobs, Confirmed (to collect) above In Progress (collected),
+// with a progress line under every job. Overdue = more business days since handover than the lead time.
+let SPEC_WHO = lsGet("lbl-spec-who") || "all";
+const SPEC_CLOSED = {};
+const SPEC_PAL = [["#E1F5EE","#085041"],["#EEEDFE","#3C3489"],["#FBEAF0","#72243E"],["#FAECE7","#712B13"],["#E6F1FB","#0C447C"],["#FAEEDA","#633806"],["#EAF3DE","#27500A"]];
+const specCol = n => { if(n === "Unassigned") return ["#F1EFE8","#444441"]; let h = 0; for(const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SPEC_PAL[h % SPEC_PAL.length]; };
+const specIni = n => n === "Unassigned" ? "?" : n.split(/\s+/).map(s => s[0] || "").join("").slice(0, 2).toUpperCase();
+const specAv = (n, big) => { const c = specCol(n); return '<span class="spav' + (big ? ' big' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '" aria-hidden="true">' + esc(specIni(n)) + '</span>'; };
+const SPEC_SECT = { New: ["#EF9F27", "New request", "not taken yet"], Confirmed: ["#378ADD", "To collect", "accepted, not collected yet"], "In Progress": ["#1D9E75", "Collected", "in progress, being serviced"] };
+function specSteps(j, isReq){
+  const lead = (DASH.data && DASH.data.leadDays) || 7, late = !isReq && jobDays(j) > lead;
+  const onsite = !isReq && isOnsiteJob(j);
+  const names = onsite ? ["Accepted", "On-site visit", "Serviced", "Done"] : ["Accepted", "Collected", "Serviced", "Returned"];
+  const done = isReq ? 0 : j.status === "Confirmed" && !j.handover && !onsite ? 1 : jobNext(j).stage === 3 ? 3 : 2;
+  return '<div class="spsteps" aria-label="Progress: ' + (done ? names[done - 1] + ' done' : 'not taken yet') + '">' + names.map((s, i) => {
+    const c = i < done ? "done" : i === done ? (late ? "bad" : "cur") : "";
+    return '<div class="spstep ' + c + '"><span></span><small>' + (isReq && i === 0 ? "Take job" : s) + '</small></div>';
+  }).join("") + '</div>';
+}
+function specJobRow(j){
+  const nx = jobNext(j), days = jobDays(j), lead = (DASH.data && DASH.data.leadDays) || 7, late = days > lead;
+  const pill = late ? '<i class="reqtag bad">' + days + 'd overdue</i>' : days ? '<i class="reqtag">' + days + 'd since handover</i>' : '';
+  const trip = tripOf(j) ? '<i class="reqtag warn">' + tripOf(j).label + '</i>' : isOnsiteJob(j) ? '<i class="reqtag">On-site</i>' : '';
+  return '<li class="sprow' + (late ? ' late' : '') + '"><div class="sptop"><div class="jlmain"><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') +
+      '<small>' + esc(jobMachine(j) || j.serviceType || "") + ' · ' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</small></div>' +
+      '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div>' + specSteps(j) + '</li>';
+}
+function specReqRow(r){
+  return '<li class="sprow"><div class="sptop"><div class="jlmain"><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
+      '<small>' + esc(r.machine || r.type || "Job request") + ' · ' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</small></div>' +
+      '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div>' + specSteps(r, true) + '</li>';
+}
+function specHtml(open, waiting){
+  if(waiting !== null) return waiting;
+  const lead = (DASH.data && DASH.data.leadDays) || 7, reqs = REQ.list || [];
+  const who = j => String(j.technician || "").trim() || "Unassigned";
+  const items = open.map(j => ({ j, who: who(j), st: j.status })).concat(reqs.map(r => ({ r, who: "Unassigned", st: "New" })));
+  if(!items.length) return '<p class="hint">No open jobs.</p>';
+  const people = [...new Set(items.map(x => x.who))].sort((a, b) => (b === ME()) - (a === ME()) || (a === "Unassigned") - (b === "Unassigned") || a.localeCompare(b));
+  const isLate = x => x.j && jobDays(x.j) > lead;
+  const sel = SPEC_WHO !== "all" && people.includes(SPEC_WHO) ? SPEC_WHO : "all";
+  const count = st => items.filter(x => x.st === st).length, nLate = items.filter(isLate).length;
+  const stats = '<div class="spstats">' + [["New", count("New")], ["To collect", count("Confirmed")], ["Collected", count("In Progress")], ["Overdue", nLate]]
+    .map(([l, v]) => '<div><b' + (l === "Overdue" && v ? ' class="bad"' : '') + '>' + v + '</b><span>' + l + '</span></div>').join("") + '</div>';
+  const label = n => n === ME() ? "You" : n;
+  const chips = '<div class="spchips" role="tablist" aria-label="Specialist"><button type="button" role="tab" data-specwho="all" aria-selected="' + (sel === "all") + '">Everyone · ' + items.length + '</button>' +
+    people.map(n => { const xs = items.filter(x => x.who === n); return '<button type="button" role="tab" data-specwho="' + esc(n) + '" aria-selected="' + (sel === n) + '">' + specAv(n) + esc(label(n)) + ' · ' + xs.length + (xs.some(isLate) ? '<span class="spdot" title="Has an overdue job"></span>' : '') + '</button>'; }).join("") + '</div>';
+  const cards = people.filter(n => sel === "all" || sel === n).map(n => {
+    const xs = items.filter(x => x.who === n), closed = !!SPEC_CLOSED[n];
+    const summ = ["New", "Confirmed", "In Progress"].map(s => { const c = xs.filter(x => x.st === s).length; return c ? c + " " + SPEC_SECT[s][1].toLowerCase() : ""; }).filter(Boolean).join(" · ");
+    const body = closed ? '' : ["New", "Confirmed", "In Progress"].map(s => {
+      const rs = xs.filter(x => x.st === s).sort((a, b) => (b.j ? jobDays(b.j) : 0) - (a.j ? jobDays(a.j) : 0)); if(!rs.length) return '';
+      return '<div class="splbl"><i style="background:' + SPEC_SECT[s][0] + '"></i>' + SPEC_SECT[s][1] + ' · ' + rs.length + ' <em>' + SPEC_SECT[s][2] + '</em></div><ul class="joblist spjobs">' +
+        rs.map(x => x.r ? specReqRow(x.r) : specJobRow(x.j)).join("") + '</ul>';
+    }).join("");
+    return '<section class="spcard"><button type="button" class="sphd" data-spectoggle="' + esc(n) + '" aria-expanded="' + !closed + '">' + specAv(n, true) +
+      '<span class="spnm"><b>' + esc(n === ME() ? n + " (you)" : n) + '</b><small>' + summ + '</small></span><span class="spchev" aria-hidden="true">' + (closed ? '⌄' : '⌃') + '</span></button>' + body + '</section>';
+  }).join("");
+  return stats + chips + cards;
+}
 function homeHtml(){
   const hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   const open = JOBS.filter(j => j.status === "Confirmed" || j.status === "In Progress");
@@ -3993,6 +4066,8 @@ function homeHtml(){
     body = waiting !== null ? waiting : mine.length
       ? [1, 2, 3].map(st => homeGroup(HOME_STAGES[st], mine.filter(j => jobNext(j).stage === st).map(j => homeJobRow(j, false)))).join("")
       : '<p class="hint">You have no open jobs.' + (nNew ? ' Take one from New requests above.' : '') + '</p>';
+  } else if(HOME_TAB === "spec"){
+    body = specHtml(open, waiting);
   } else {
     const byTech = (a, b) => String(a.technician || "").localeCompare(String(b.technician || "")) || jobDays(b) - jobDays(a);
     body = homeGroup("New", (REQ.list || []).map(homeReqRow)) +
@@ -4005,7 +4080,7 @@ function homeHtml(){
   return '<div class="dashhead"><h1>Jobs</h1><span>' + hi + (ME() ? ', ' + esc(ME()) : '') + ' · ' +
       new Date().toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long" }) + '</span></div>' + banner +
     '<div class="stage dashcard home">' + (REQ.msg ? '<p class="reqalert hostatus ' + (REQ.kind === "ok" ? "ok" : "err") + '" role="status">' + esc(REQ.msg) + '</p>' : '') +
-      '<div class="seg" role="tablist" aria-label="Which jobs" style="margin-bottom:6px">' + tab("current", "Current", mine.length) + tab("all", "All", nAll) + '</div>' + body + '</div>';
+      '<div class="seg" role="tablist" aria-label="Which jobs" style="margin-bottom:6px">' + tab("current", "Current", mine.length) + tab("all", "All", nAll) + tab("spec", "By specialist", nAll) + '</div>' + body + '</div>';
 }
 // Opens a job on the screen for its next step.
 function homeOpen(no, step){
@@ -4090,6 +4165,8 @@ document.getElementById("dashPane").addEventListener("click", e => {
   if(b.dataset.dashmonth){ dashMonth = b.dataset.dashmonth; renderDash(); return; }
   if(b.dataset.dashrefresh){ loadDash(true); return; }
   if(b.dataset.hometab){ HOME_TAB = b.dataset.hometab; lsSet("lbl-home-tab", HOME_TAB); renderDash(); return; }
+  if(b.dataset.specwho){ SPEC_WHO = b.dataset.specwho; lsSet("lbl-spec-who", SPEC_WHO); renderDash(); return; }
+  if(b.dataset.spectoggle){ const k = b.dataset.spectoggle; if(SPEC_CLOSED[k]) delete SPEC_CLOSED[k]; else SPEC_CLOSED[k] = 1; renderDash(); return; }
   if(b.dataset.open){ homeOpen(b.dataset.open, b.dataset.step); return; }
   if(b.dataset.navtoggle){ const k = b.dataset.navtoggle; if(NAV_OPEN[k]) delete NAV_OPEN[k]; else NAV_OPEN[k] = 1; renderDash(); return; }
   if(b.dataset.copy){ const a = b.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(a) : Promise.reject()).then(() => toast("Address copied."), () => toast(a)); return; }
