@@ -582,6 +582,11 @@
   #acctDlg form,#acctDlg .acctbody{display:grid;gap:12px;padding:16px 18px}
   #acctDlg .msg{margin:0;font-size:13.5px} #acctDlg .msg.err{color:var(--red-ink)} #acctDlg .msg.ok{color:var(--green-ink)}
   #acctDlg footer{display:flex;justify-content:space-between;gap:8px}
+  .pfrow{display:flex;align-items:center;gap:14px} .pfav{width:64px;height:64px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;overflow:hidden;background:#E1F5EE;color:#085041}
+  .pfav img,.spav img,.stav img,.whoav img{width:100%;height:100%;object-fit:cover;display:block} .pfbtns{display:flex;flex-wrap:wrap;gap:8px}
+  #acctProfile{display:grid;gap:12px;padding:16px 18px 4px;border-bottom:1px solid var(--line)}
+  .stav{width:40px;height:40px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;overflow:hidden} .stwho{display:flex;align-items:center;gap:10px;min-width:0} .strow .ttl{font-size:13px;color:var(--ink-2)}
+  .whoav{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-size:10px;font-weight:600;vertical-align:middle;margin-right:6px}
   dialog [hidden],#acctForm[hidden]{display:none!important}
   #stView{display:none}
   body.mode-st #stView{display:block}
@@ -1090,6 +1095,13 @@ body.locked #qtView{display:none}
 
 <dialog id="acctDlg" aria-labelledby="acctTitle">
   <header><h2 id="acctTitle">My account</h2><button type="button" id="acctClose">Close</button></header>
+  <section id="acctProfile" aria-label="Your profile">
+    <div class="pfrow"><span class="pfav" id="pfAv" aria-hidden="true"></span><div class="pfbtns"><button type="button" class="mini" id="pfPick">Change photo</button><button type="button" class="mini" id="pfDel" hidden>Remove photo</button></div></div>
+    <input type="file" id="pfFile" accept="image/*" hidden>
+    <label class="f">Job title<input id="pfTitle" maxlength="40" placeholder="MDR Specialist" autocomplete="off"></label>
+    <p class="msg" id="pfMsg" role="status"></p>
+    <button type="button" class="primary" id="pfSave">Save profile</button>
+  </section>
   <form id="acctForm">
     <p class="hint" style="margin:0">Change your PIN. You stay signed in on this phone; other phones will ask you to log in again.</p>
     <label class="f">Current PIN<input type="password" id="acctCur" inputmode="numeric" autocomplete="current-password" required></label>
@@ -1302,10 +1314,28 @@ function lock(msg, forget){
   document.getElementById("gateMsg").textContent = msg || "";
   showWho();
 }
+// Staff profiles (Apps Script v138: staffProfiles / staffProfile): job title + small photo, kept on this phone too.
+const PF_KEY = "lbl-profiles";
+let PROFILES = (() => { try{ return JSON.parse(localStorage.getItem(PF_KEY) || "{}"); }catch(e){ return {}; } })(), PF_LOADING = false, PF_AT = 0;
+function pfCol(n){ if(n === "Unassigned") return ["#F1EFE8","#444441"]; const P = [["#E1F5EE","#085041"],["#EEEDFE","#3C3489"],["#FBEAF0","#72243E"],["#FAECE7","#712B13"],["#E6F1FB","#0C447C"],["#FAEEDA","#633806"],["#EAF3DE","#27500A"]]; let h = 0; for(const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return P[h % P.length]; }
+const pfOf = n => PROFILES[String(n || "").trim().toLowerCase()] || {};
+function pfSave(list){ PROFILES = {}; (list || []).forEach(p => { PROFILES[p.name.toLowerCase()] = { name: p.name, title: p.title || "", photo: p.photo || "" }; }); try{ localStorage.setItem(PF_KEY, JSON.stringify(PROFILES)); }catch(e){} }
+async function loadProfiles(force){
+  if(PF_LOADING || (!force && Date.now() - PF_AT < 5 * 60 * 1000) || !(SESSION && SESSION.token)) return;
+  PF_LOADING = true;
+  try{ const o = await callSheet({ action: "staffProfiles" }); if(o.result === "success"){ pfSave(o.profiles); PF_AT = Date.now(); showWho(); if(typeof renderDash === "function") renderDash(); if(typeof renderSt === "function" && ST.loaded) renderSt(); } }
+  catch(e){} finally{ PF_LOADING = false; }
+}
+// Round picture: their photo, or initials on a colour picked from the name.
+function pfAvatar(name, cls){
+  const n = String(name || ""), p = pfOf(n), ini = n === "Unassigned" ? "?" : n.split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase();
+  const c = pfCol(n);
+  return '<span class="' + cls + '" style="background:' + c[0] + ';color:' + c[1] + '" aria-hidden="true">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : esc(ini)) + '</span>';
+}
 function showWho(){
   const el = document.getElementById("barWho");
   if(!el) return;
-  el.textContent = ME(); el.hidden = !ME();
+  el.innerHTML = ME() ? pfAvatar(ME(), "whoav") + esc(ME()) : ""; el.hidden = !ME();
   const st = document.getElementById("acctStaff"); if(st) st.hidden = !(SESSION && SESSION.admin);
   const ops = document.getElementById("modeOps"); if(ops) ops.hidden = !(SESSION && SESSION.admin); // Operations: admins only
   if(typeof renderTabbar === "function") renderTabbar();
@@ -3996,9 +4026,9 @@ const homeGroup = (title, rows) => rows.length ? '<h3 class="homegrp">' + esc(ti
 let SPEC_WHO = lsGet("lbl-spec-who") || "all";
 const SPEC_CLOSED = {};
 const SPEC_PAL = [["#E1F5EE","#085041"],["#EEEDFE","#3C3489"],["#FBEAF0","#72243E"],["#FAECE7","#712B13"],["#E6F1FB","#0C447C"],["#FAEEDA","#633806"],["#EAF3DE","#27500A"]];
-const specCol = n => { if(n === "Unassigned") return ["#F1EFE8","#444441"]; let h = 0; for(const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SPEC_PAL[h % SPEC_PAL.length]; };
+const specCol = n => pfCol(n);
 const specIni = n => n === "Unassigned" ? "?" : n.split(/\s+/).map(s => s[0] || "").join("").slice(0, 2).toUpperCase();
-const specAv = (n, big) => { const c = specCol(n); return '<span class="spav' + (big ? ' big' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '" aria-hidden="true">' + esc(specIni(n)) + '</span>'; };
+const specAv = (n, big) => pfAvatar(n, "spav" + (big ? " big" : ""));
 const SPEC_SECT = { New: ["#EF9F27", "New request", "not taken yet"], Confirmed: ["#378ADD", "To collect", "accepted, not collected yet"], "In Progress": ["#1D9E75", "Collected", "in progress, being serviced"] };
 const canCancel = j => !!(SESSION && (SESSION.admin || isMine(j)));
 const cancelBtn = (no, label) => '<button type="button" class="mini cancelbtn" data-canceljob="' + esc(no) + '" data-label="' + esc(label || "") + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === no ? 'Cancelling…' : 'Cancel job') + '</button>';
@@ -4026,6 +4056,7 @@ function specReqRow(r){
       '<div class="jlbtns">' + (SESSION && SESSION.admin ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></div>' + specSteps(r, true) + '</li>';
 }
 function specHtml(open, waiting){
+  loadProfiles();
   if(waiting !== null) return waiting;
   const lead = (DASH.data && DASH.data.leadDays) || 7, reqs = REQ.list || [];
   const who = j => String(j.technician || "").trim() || "Unassigned";
@@ -4049,7 +4080,7 @@ function specHtml(open, waiting){
         rs.map(x => x.r ? specReqRow(x.r) : specJobRow(x.j)).join("") + '</ul>';
     }).join("");
     return '<section class="spcard"><button type="button" class="sphd" data-spectoggle="' + esc(n) + '" aria-expanded="' + !closed + '">' + specAv(n, true) +
-      '<span class="spnm"><b>' + esc(n === ME() ? n + " (you)" : n) + '</b><small>' + summ + '</small></span><span class="spchev" aria-hidden="true">' + (closed ? '⌄' : '⌃') + '</span></button>' + body + '</section>';
+      '<span class="spnm"><b>' + esc(n === ME() ? n + " (you)" : n) + '</b><small>' + (pfOf(n).title ? esc(pfOf(n).title) + ' · ' : '') + summ + '</small></span><span class="spchev" aria-hidden="true">' + (closed ? '⌄' : '⌃') + '</span></button>' + body + '</section>';
   }).join("");
   return stats + chips + cards;
 }
@@ -4371,8 +4402,45 @@ document.getElementById("barWho").addEventListener("click", () => {
   // Changing a PIN here needs the script with staff accounts (api 4).
   const ok = SESSION && SESSION.api >= 4;
   document.getElementById("acctForm").hidden = !ok;
-  showWho(); acctDlg.showModal();
+  pfFill(); showWho(); acctDlg.showModal(); loadProfiles(true).then(pfFill);
 });
+let PF_PHOTO; // undefined = unchanged, "" = remove, data URL = new photo
+function pfFill(){
+  const p = pfOf(ME()), shown = PF_PHOTO !== undefined ? PF_PHOTO : p.photo;
+  const av = document.getElementById("pfAv"), c = pfCol(ME()); av.style.background = c[0]; av.style.color = c[1];
+  av.innerHTML = shown ? '<img src="' + esc(shown) + '" alt="">' : esc(ME().split(/\s+/).map(x => x[0] || "").join("").slice(0, 2).toUpperCase());
+  document.getElementById("pfDel").hidden = !shown;
+  const t = document.getElementById("pfTitle"); if(document.activeElement !== t) t.value = p.title || "";
+}
+// Square-crop and shrink to 160 px JPEG on the phone, so it fits in one Sheet cell.
+function pfShrink(file){
+  return new Promise((ok, bad) => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const S = 160, side = Math.min(img.width, img.height), cv = document.createElement("canvas"); cv.width = cv.height = S;
+      cv.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S); URL.revokeObjectURL(url);
+      let q = 0.85, d = cv.toDataURL("image/jpeg", q); while(d.length > 40000 && q > 0.4){ q -= 0.1; d = cv.toDataURL("image/jpeg", q); } ok(d); };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("read")); }; img.src = url; });
+}
+document.getElementById("pfPick").addEventListener("click", () => document.getElementById("pfFile").click());
+document.getElementById("pfFile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if(!f) return;
+  const m = document.getElementById("pfMsg");
+  try{ PF_PHOTO = await pfShrink(f); pfFill(); m.className = "msg"; m.textContent = "Tap Save profile to keep this photo."; }
+  catch(err){ m.className = "msg err"; m.textContent = "That photo could not be read. Try another one."; }
+});
+document.getElementById("pfDel").addEventListener("click", () => { PF_PHOTO = ""; pfFill(); const m = document.getElementById("pfMsg"); m.className = "msg"; m.textContent = "Tap Save profile to remove your photo."; });
+document.getElementById("pfSave").addEventListener("click", async () => {
+  const b = document.getElementById("pfSave"), m = document.getElementById("pfMsg"), title = document.getElementById("pfTitle").value.trim();
+  const body = { action: "staffProfile", title }; if(PF_PHOTO !== undefined) body.photo = PF_PHOTO;
+  b.disabled = true; b.textContent = "Saving..."; m.textContent = "";
+  try{
+    const o = await callSheet(body);
+    if(o.result !== "success"){ if(isAuthMsg(o.message)){ acctDlg.close(); lock(authText(o.message)); return; } m.className = "msg err"; m.textContent = o.message || "Could not save."; return; }
+    PROFILES[ME().toLowerCase()] = { name: o.name, title: o.title, photo: o.photo }; try{ localStorage.setItem(PF_KEY, JSON.stringify(PROFILES)); }catch(e){}
+    PF_PHOTO = undefined; pfFill(); showWho(); renderDash(); m.className = "msg ok"; m.textContent = "Profile saved.";
+  }catch(err){ m.className = "msg err"; m.textContent = "No connection? Try again."; }
+  finally{ b.disabled = false; b.textContent = "Save profile"; }
+});
+acctDlg.addEventListener("close", () => { PF_PHOTO = undefined; });
 document.getElementById("acctClose").addEventListener("click", () => acctDlg.close());
 document.getElementById("acctLogout").addEventListener("click", () => { acctDlg.close(); document.getElementById("btnLogout").click(); });
 document.getElementById("acctStaff").addEventListener("click", () => { acctDlg.close(); setMode("staff"); });
@@ -4399,7 +4467,7 @@ async function loadStaffList(){
   try{
     const out = await callSheet({ action:"staffList" });
     if(out.result !== "success"){ if(isAuthMsg(out.message)) lock(authText(out.message)); else stStatus("err", out.message); return; }
-    ST.list = out.staff || []; ST.loaded = true; renderSt();
+    ST.list = out.staff || []; ST.loaded = true; renderSt(); loadProfiles(true);
   }catch(e){ stStatus("err", "Could not load the staff list. Check the connection and try again."); }
   finally{ ST.loading = false; }
 }
@@ -4417,13 +4485,13 @@ function renderSt(){
       (x.active ? '<button type="button" class="mini primary" data-stcode="' + esc(x.name) + '">' + (x.hasPin ? "Reset PIN (setup code)" : "Get setup code") + '</button>' : '') +
       '<button type="button" class="mini" data-stactive="' + esc(x.name) + '" data-on="' + (x.active ? 0 : 1) + '">' + (x.active ? "Switch off" : "Switch on") + '</button>' +
       '<button type="button" class="mini" data-stadmin="' + esc(x.name) + '" data-on="' + (x.admin ? 0 : 1) + '">' + (x.admin ? "Remove admin" : "Make admin") + '</button>';
-    return '<div class="strow"><div><div class="nm">' + esc(x.name) + '</div><div class="tags">' + tags + '</div></div><div class="acts">' + acts + '</div></div>';
+    return '<div class="strow"><div class="stwho">' + pfAvatar(x.name, "stav") + '<div><div class="nm">' + esc(x.name) + '</div>' + (pfOf(x.name).title ? '<div class="ttl">' + esc(pfOf(x.name).title) + '</div>' : '') + '<div class="tags">' + tags + '</div></div></div><div class="acts">' + acts + '</div></div>';
   }).join("");
   const c = ST.code;
   p.innerHTML = `
     <div class="stage">
       <h2><span class="n">1</span>Staff</h2>
-      <p class="hint" style="margin-top:0">Give someone a setup code to set their own PIN (first time, or when they forget it). You never see their PIN. Switching someone off stops their logins straight away.</p>
+      <p class="hint" style="margin-top:0">Everyone sets their own photo and job title under their name at the top (My account). Give someone a setup code to set their own PIN (first time, or when they forget it). You never see their PIN. Switching someone off stops their logins straight away.</p>
       ${c ? '<div class="codebox" role="status"><span>Setup code for <b>' + esc(c.name) + '</b>, works once until ' + esc(new Date(c.exp).toLocaleString("en-SG", { weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit" })) + '</span><div class="code">' + esc(c.code) + '</div>' +
         '<div class="btns"><button type="button" class="mini primary" data-stshare="1">Send on WhatsApp</button><button type="button" class="mini" data-stcopy="1">Copy message</button><button type="button" class="mini" data-stdone="1">Done</button></div></div>' : ''}
       ${ST.loaded ? (rows || '<p class="hint">Nobody on the Staff list yet.</p>') : skelRows()}
