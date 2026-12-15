@@ -475,6 +475,8 @@
   @media (min-width:521px){ .sptop .jlbtns button.primary{order:9;margin-left:auto} }
   .reqact{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
   .dashmsel{padding:8px 34px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);font-weight:600;max-width:100%}
+  .dtile.reserve{background:#EEF2FB;border-color:#C9D4F0} .dtile.reserve b{color:#2E4A8B}
+  .cashtop{margin-bottom:10px}
   .prdlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
   .prdlg::backdrop{background:rgba(20,25,15,.45)} .prdhead small{display:block;color:var(--muted,#6b6f68);font-size:13px;margin-top:2px}
   .prdlg .f{display:block;margin-top:12px} .prdlg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd)}
@@ -3932,6 +3934,7 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
 const DASH_CARDS = [
   { title: "New job requests", go: "requests", goLabel: "Open", html: () => !REQ.loaded ? '<p class="hint">' + (REQ.loading ? "Loading requests…" : "") + '</p>'
       : '<p class="hint">' + (REQ.list.length ? REQ.list.length + " waiting for someone to take " + (REQ.list.length === 1 ? "it" : "them") + "." : "None waiting. Everything has been taken.") + '</p>', wide: true },
+  { title: "Cash", html: () => dashCashHtml(), wide: true },
   { title: "Month", html: () => dashMonthHtml(), wide: true },
   { title: "Product sales", html: () => dashSalesHtml(), wide: true },
   { title: "3D Printing & Design", html: () => dashPrintHtml(), wide: true },
@@ -3978,6 +3981,30 @@ function dashMonthHtml(){
       tile(m.onsite || 0, "On-site visits") +
     '</div><p class="hint">Received = customer payments recorded in Xero (all sales, before costs). Average per job = received ÷ jobs with a service report. Updated ' + esc(DASH.data.at || "") +
       ' · <button type="button" class="linkbtn" data-dashrefresh="1">' + (DASH.loading ? "Refreshing…" : "Refresh") + '</button></p>';
+}
+const CASH_GROUPS = [["Airwallex", /^awx|airwallex/i], ["YouBiz", /youbiz/i], ["MariBank", /maribank/i]]; // MariBank last = the reserve
+const cashShort = n => String(n).replace(/^AWX[_ -]+/i, "").replace(/_?SGD$/i, "").replace(/_?LAYER BY LAY\w*( PT)?_?/i, "").replace(/^Youbiz \((.*)\)$/i, "$1").replace(/_/g, " ").trim() || n;
+function dashCashHtml(){
+  if(!isAdmin()) return "";
+  const w = dWait(); if(w !== null) return w;
+  const c = DASH.data.cash;
+  if(!c || !c.accounts) return '<p class="hint">' + esc(DASH.data.cashError ? "Xero: " + DASH.data.cashError : "Bank balances need the latest Apps Script and the Xero reports permission.") + '</p>';
+  const sum = a => a.reduce((t, x) => t + (+x.balance || 0), 0);
+  const groups = CASH_GROUPS.map(g => ({ name: g[0], accts: c.accounts.filter(a => g[1].test(a.name)) }));
+  const other = c.accounts.filter(a => !CASH_GROUPS.some(g => g[1].test(a.name)) && Math.abs(+a.balance || 0) >= 0.005);
+  if(other.length) groups.splice(2, 0, { name: "Other", accts: other });
+  groups.forEach(g => g.total = sum(g.accts));
+  const total = sum(c.accounts), reserve = groups[groups.length - 1].total, usable = total - reserve;
+  const tile = (n, label, sub, cls) => '<div class="dtile' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+  const split = g => g.accts.length > 1 ? g.accts.map(a => esc(cashShort(a.name)) + ' ' + dMoney(a.balance)).join(' · ') : '';
+  return '<div class="dtiles cashtop">' +
+      tile(dMoney(usable), "Available to use", "Airwallex + YouBiz" + (other.length ? " + other" : "") + ", without the reserve", "money") +
+      tile(dMoney(total), "Total cash", "all " + c.accounts.length + " bank accounts in Xero") +
+    '</div><div class="dtiles">' +
+      groups.map(g => g.name === "MariBank"
+        ? tile(dMoney(g.total), "MariBank", "🛡 Reserve, for black swan events only" + (total ? " · " + dPct(g.total, total) + "% of cash" : ""), "reserve")
+        : tile(dMoney(g.total), g.name, split(g))).join("") +
+    '</div><p class="hint">Balances of the bank accounts in Xero, as of ' + esc(c.at || DASH.data.at || "") + '. Bank lines not yet reconciled in Xero are not counted.</p>';
 }
 // 100% bar per month: service only vs service + repair. Counts and % on the bars; legend; hover / focus tooltip.
 function dashMixHtml(){
