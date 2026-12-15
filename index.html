@@ -455,6 +455,24 @@
   }
   .mdroffer{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:#1F3A12;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:560px;margin:0 auto}
   .mdroffer span{flex:1 1 200px;font-size:14px} .mdroffer button{min-height:40px} .mdroffer[hidden]{display:none}
+  .spstep.cur span{background:#F08A24 !important} .spstep.cur small{color:#B45F06 !important}
+  .spjobs li.sprow.st-recv{border-left-color:#F08A24 !important} .spjobs li.sprow.st-new{border-left-color:#8A8F87 !important}
+  .spstep.wait span{background:#8B5CF6 !important} .spstep.wait small{color:#6D28D9 !important}
+  .spjobs li.sprow.st-wait{border-left-color:#8B5CF6 !important;background:#FBF9FF !important}
+  .joblist .ptwait,.ptwait{background:#F3EEFF !important;color:#4C1D95 !important}
+  .spjobs li.sprow.st-done{border-left-color:#B8BCB4 !important;opacity:.85}
+  .techrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:var(--surface-2,#f3f3ef);margin:6px 0 12px}
+  .techrow small{display:block;color:var(--muted,#6b6f68);font-size:13px} .techrow button.techsw{flex:none;display:inline-flex;width:auto;border:0;background:none;padding:4px;min-height:0;height:auto;cursor:pointer}
+  .prseg{display:grid !important;grid-template-columns:repeat(4,1fr)} .prseg button{white-space:nowrap}
+  @media (max-width:520px){ .prseg{grid-template-columns:1fr 1fr;gap:4px} }
+  #acctTech:empty{display:none}
+  .mdrleg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 12px;font-size:12.5px;color:var(--muted,#6b6f68)}
+  .mdrleg b{color:var(--ink,#222);font-weight:600} .mdrleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .mdrleg i{display:inline-block;width:18px;height:6px;border-radius:3px}
+  .spjobs li.sprow{min-width:0;max-width:100%;box-sizing:border-box} .sptop{flex-wrap:wrap} .sptop .jlmain{min-width:0;flex:1 1 200px}
+  .sptop{flex-direction:column;align-items:stretch !important} .sptop .jlmain{flex:none}
+  .sptop .jlbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;min-width:0}
+  @media (min-width:521px){ .sptop .jlbtns button.primary{order:9;margin-left:auto} }
   .prdlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
   .prdlg::backdrop{background:rgba(20,25,15,.45)} .prdhead small{display:block;color:var(--muted,#6b6f68);font-size:13px;margin-top:2px}
   .prdlg .f{display:block;margin-top:12px} .prdlg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd)}
@@ -1177,6 +1195,7 @@ body.locked #qtView{display:none}
 
 <dialog id="acctDlg" aria-labelledby="acctTitle">
   <header><h2 id="acctTitle">My account</h2><button type="button" id="acctClose">Close</button></header>
+  <section id="acctTech" aria-label="Settings"></section>
   <section id="acctProfile" aria-label="Your profile">
     <div class="pfrow"><span class="pfav" id="pfAv" aria-hidden="true"></span><div class="pfbtns"><button type="button" class="mini" id="pfPick">Change photo</button><button type="button" class="mini" id="pfDel" hidden>Remove photo</button></div></div>
     <input type="file" id="pfFile" accept="image/*" hidden>
@@ -1356,6 +1375,8 @@ let SESSION = null;
 // Admin preview: "Technician view" makes the page act as if you were not an admin (this device only).
 const TECH_VIEW = localStorage.getItem("lbl-tech-view") === "1";
 const isAdmin = () => !!(SESSION && SESSION.admin && !TECH_VIEW);
+const techSwitch = () => SESSION && SESSION.admin ? '<div class="techrow"><span><b>Technician view</b><small>See the site the way a technician does</small></span><button type="button" class="techsw" data-techsw role="switch" aria-checked="' + TECH_VIEW + '"><span class="techsw-t"><i></i></span></button></div>' : '';
+document.addEventListener("click", e => { if(e.target.closest("[data-techsw]")) setTechView(!TECH_VIEW); });
 function setTechView(on){ localStorage.setItem("lbl-tech-view", on ? "1" : "0"); location.reload(); }
 let JOBS = [], STAFF = [], PAST_JOBS = []; // PAST_JOBS: completed jobs, only for picking a job when parts are taken off stock
 const isNew = () => !!(SESSION && SESSION.token);   // signed in with name + PIN (new backend features)
@@ -1429,8 +1450,9 @@ function showWho(){
   const hb = document.getElementById("modeDash"); if(hb) hb.textContent = isAdmin() ? "Home" : "My jobs";
   if(typeof TB_NAME !== "undefined" && TB_NAME) TB_NAME.dash = isAdmin() ? "Home" : "My jobs";
   const tb = document.getElementById("barTech");
-  if(tb){ tb.hidden = !(SESSION && SESSION.admin); tb.setAttribute("aria-checked", String(TECH_VIEW)); tb.onclick = () => setTechView(!TECH_VIEW); }
-  if(TECH_VIEW && SESSION && SESSION.admin && !document.getElementById("techBanner")){ const bn = document.createElement("div"); bn.id = "techBanner";
+  if(tb){ tb.hidden = true; tb.style.display = "none"; } // the switch lives in More and My account now
+  const acs = document.getElementById("acctTech"); if(acs) acs.innerHTML = techSwitch();
+  if(false){ // banner removed: switch back in More / My account const bn = document.createElement("div"); bn.id = "techBanner";
     bn.style.cssText = "position:sticky;top:0;z-index:50;background:#f59e0b;color:#111;text-align:center;padding:6px 10px;font-weight:600;font-size:14px";
     bn.innerHTML = 'Technician view: this is what a technician sees. <button type="button" class="mini" onclick="setTechView(false)">Back to admin</button>';
     document.body.prepend(bn); }
@@ -3690,7 +3712,8 @@ function renderTabbar(){
 function openMore(){
   const m = tbMore(), cell = k => '<button type="button" data-tb="' + k + '"' + (k === TB_MODE ? ' aria-current="page"' : '') + '>' + tbIcon(k) + '<span>' + TB_NAME[k] + '</span></button>';
   document.getElementById("moreBody").innerHTML = '<h3>More</h3><div class="msgrid">' + m.tools.map(cell).join("") + '</div>' +
-    (m.forms.length ? '<h3>Start a form without a job</h3><div class="msgrid">' + m.forms.map(cell).join("") + '</div>' : '');
+    (m.forms.length ? '<h3>Start a form without a job</h3><div class="msgrid">' + m.forms.map(cell).join("") + '</div>' : '') +
+    (techSwitch() ? '<h3>Settings</h3>' + techSwitch() : '');
   document.getElementById("moreSheet").classList.add("open");
 }
 function closeMore(){ document.getElementById("moreSheet").classList.remove("open"); }
@@ -4242,6 +4265,8 @@ let PT_WHO = ""; // To source: which technician ("" = everyone)
 // ----- 3D print orders (from the website's print form) -----
 let PR = { orders: [], loaded: false, loading: false, err: "", busy: "" };
 function prBadge(){ const b = document.getElementById("prCount"), n = PR.orders.filter(o => o.status === "New").length; if(b){ b.textContent = n; b.hidden = !n; } renderTabbar(); }
+let PR_TAB = lsGet("lbl-pr-tab") || "new";
+document.getElementById("dashPane").addEventListener("click", e => { const b = e.target.closest("[data-prtab]"); if(!b) return; PR_TAB = b.dataset.prtab; lsSet("lbl-pr-tab", PR_TAB); renderDash(); });
 const prOpen = () => PR.orders.filter(o => o.status !== "Completed" && o.status !== "Cancelled");
 async function loadPrints(){
   if(PR.loading) return; PR.loading = true;
@@ -4253,11 +4278,14 @@ const PR_NEXT = { New: ["Taken", "I'll take it"], Taken: ["Printing", "Start pri
 const prNextLabel = (o, nx) => nx[0] === "Completed" ? (/deliver/i.test(o.delivery) ? "Delivered" : "Collected") : nx[0] === "Ready" ? "Printed: ready → WhatsApp" : nx[1];
 function printHtml(){
   if(!PR.loaded){ if(!PR.loading && !PR.err) setTimeout(loadPrints, 0); return PR.err ? '<p class="hostatus err">' + esc(PR.err) + '</p>' : skelRows(); }
-  const list = prOpen(); if(!list.length) return '<p class="hint">No open print orders. New orders from layerbylayersg.com/print show here.</p>';
+  const PRT = [["new", "Not accepted", ["New"]], ["prog", "In progress", ["Taken", "Printing"]], ["ready", "Ready", ["Ready"]], ["done", "Done", ["Completed", "Cancelled"]]];
+  const cur = PRT.find(t => t[0] === PR_TAB) || PRT[0], list = PR.orders.filter(o => cur[2].includes(o.status));
+  const seg = '<div class="seg subseg prseg" role="tablist" aria-label="Order status" style="margin-bottom:12px">' + PRT.map(t => '<button type="button" role="tab" data-prtab="' + t[0] + '" aria-selected="' + (t === cur) + '">' + t[1] + ' (' + PR.orders.filter(o => t[2].includes(o.status)).length + ')</button>').join("") + '</div>';
+  if(!list.length) return seg + '<p class="hint">' + ({ new: "No new orders waiting. New orders from layerbylayersg.com/print show here.", prog: "Nothing being printed right now.", ready: "No prints waiting for collection or delivery.", done: "No finished orders in the last 120 days." })[cur[0]] + '</p>';
   const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return !t || isNaN(m) ? "" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
-  const cls = { New: "st-new", Taken: "st-recv", Printing: "st-prog", Ready: "st-prog" };
-  const pill = { New: '<i class="reqtag warn">New</i>', Taken: '<i class="reqtag">Taken</i>', Printing: '<i class="reqtag ok">🖨 Printing</i>', Ready: '<i class="reqtag ok">✓ Ready</i>' };
-  return '<ul class="joblist spjobs">' + list.map(o => {
+  const cls = { New: "st-new", Taken: "st-recv", Printing: "st-recv", Ready: "st-prog", Completed: "st-done", Cancelled: "st-done" };
+  const pill = { New: '<i class="reqtag warn">New</i>', Taken: '<i class="reqtag">Taken</i>', Printing: '<i class="reqtag ok">🖨 Printing</i>', Ready: '<i class="reqtag ok">✓ Ready</i>', Completed: '<i class="reqtag ok">✓ ' + 'Done</i>', Cancelled: '<i class="reqtag">Cancelled</i>' };
+  return seg + '<ul class="joblist spjobs">' + list.map(o => {
     const mine = String(o.takenBy).toLowerCase() === ME().toLowerCase(), can = !o.takenBy || mine || isAdmin(), nx = PR_NEXT[o.status];
     const grams = o.files.reduce((n, f) => n + f.grams * 1, 0);
     const files = '<ul class="prfiles">' + o.files.map(f => '<li><a href="' + esc(f.link) + '" target="_blank" rel="noopener noreferrer">' + esc(f.file) + '</a>' +
@@ -4267,7 +4295,7 @@ function printHtml(){
         '<div class="prfacts">' + [["Order total", "$" + o.total.toFixed(2)], ["Files", o.files.length], ["Filament", Math.round(grams) + " g"],
           ["Ordered", (o.at ? new Date(o.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) + " · " : "") + ago(o.at)],
           ["Taken by", o.takenBy ? esc(o.takenBy) + (mine ? " (you)" : "") : "No one yet"]].map(([k, v]) => '<span><em>' + k + '</em><b>' + v + '</b></span>').join("") + '</div></div>' +
-        '<div class="jlbtns">' + (isAdmin() ? '<button type="button" class="mini cancelbtn" data-prstep="Cancelled" data-prref="' + esc(o.ref) + '">Cancel</button>' : '') +
+        '<div class="jlbtns">' + (isAdmin() && cur[0] !== "done" ? '<button type="button" class="mini cancelbtn" data-prstep="Cancelled" data-prref="' + esc(o.ref) + '">Cancel</button>' : '') +
           (o.status === "Taken" && can ? '<button type="button" class="mini" data-prstep="New" data-prref="' + esc(o.ref) + '">Release</button>' : '') +
           (nx && can ? '<button type="button" class="primary mini" data-prstep="' + nx[0] + '" data-prref="' + esc(o.ref) + '"' + (PR.busy ? ' disabled' : '') + '>' + (PR.busy === o.ref ? 'Saving…' : prNextLabel(o, nx)) + '</button>' : '') + '</div></div>' +
       files + (o.notes ? '<p class="prnote">“' + esc(o.notes) + '”</p>' : '') + (o.promo ? '<small>Promo: ' + esc(o.promo) + '</small>' : '') +
@@ -4300,6 +4328,26 @@ function offerMdrReady(j){
   bar.innerHTML = '<span>✅ Report saved. Tell <b>' + esc(j.name || "the customer") + '</b> the printer is ready?</span><button type="button" class="primary mini" data-go="' + esc(j.quoteNo) + '">📲 WhatsApp</button><button type="button" class="mini" aria-label="Not now">Later</button>';
   bar.hidden = false;
 }
+const modeBtn = j => j.status === "Confirmed" && !j.handover && "serviceMode" in j && canCancel(j)
+  ? '<button type="button" class="mini" data-jobmode="' + esc(j.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (isOnsiteJob(j) ? '🏭 Back to workshop' : '📍 Make on-site') + '</button>' : '';
+document.getElementById("dashPane").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-jobmode]"); if(!b) return;
+  const j = JOBS.find(x => x.quoteNo === b.dataset.jobmode); if(!j) return;
+  const toOnsite = !isOnsiteJob(j);
+  let part = "";
+  if(toOnsite){
+    part = (prompt("Make " + j.quoteNo + " (" + (j.name || "") + ") an on-site job.\n\nOn-site is for a known part replacement. Which part will you replace on site?", j.onsitePart || "") || "").trim();
+    if(!part) return;
+  } else if(!confirm("Change " + j.quoteNo + " (" + (j.name || "") + ") back to a workshop job?")) return;
+  REQ.busy = j.quoteNo; renderDash();
+  try{
+    const out = await callSheet({ action: "jobMode", quoteNo: j.quoteNo, mode: toOnsite ? "Onsite" : "Workshop", onsitePart: part });
+    if(out.result !== "success") toast("Not changed: " + out.message);
+    else { j.serviceMode = out.serviceMode; j.onsitePart = out.onsitePart || ""; keepJobs();
+      toast(toOnsite ? j.quoteNo + " is now on-site: no handover, do the Service report at the customer's. Update the Xero quote (on-site surcharge + Repair Job, no transport)." : j.quoteNo + " is back to the workshop flow. Update the Xero quote if it had the on-site surcharge."); }
+  }catch(err){ toast("Not changed: no connection? Try again."); }
+  REQ.busy = ""; renderDash();
+});
 const mdrReadyBtn = j => !isOnsiteJob(j) && jobNext(j).stage === 3 ? '<button type="button" class="mini" data-mdrready="' + esc(j.quoteNo) + '">📲 Ready → WhatsApp</button>' : '';
 function openReadyDlg(ref, job){
   const o = job || PR.orders.find(x => x.ref === ref); if(!o) return;
@@ -4452,7 +4500,7 @@ function homeJobRow(j, showTech){
       (tripOf(j) && (!showTech || NAV_OPEN[j.quoteNo]) ? navBlock(j, showTech) : '') +
       (showTech && tripOf(j) && !NAV_OPEN[j.quoteNo] ? '<div class="navbtns"><button type="button" class="navchip" data-navtoggle="' + esc(j.quoteNo) + '" aria-expanded="false">' + navSvg("pin") + 'Address</button></div>' : '') +
       '</div><div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') +
-    releaseBtn(j) + mdrReadyBtn(j) + (canCancel(j) ? '<button type="button" class="mini" data-parts="' + esc(j.quoteNo) + '">Parts</button>' : '') +
+    releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + (canCancel(j) ? '<button type="button" class="mini" data-parts="' + esc(j.quoteNo) + '">Parts</button>' : '') +
     '<button type="button" class="' + (!showTech || isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div>' + (!showTech ? '<div class="pgfull">' + specSteps(j) + '</div>' : '') + '</li>';
 }
 function homeReqRow(r){
@@ -4460,6 +4508,9 @@ function homeReqRow(r){
       '<div class="reqtags"><i class="reqtag">Unassigned</i><i class="reqtag warn">New</i>' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') + '</div></div>' +
     '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>';
 }
+const mdrLegend = () => '<div class="mdrleg" aria-label="Colour guide"><b>Colours</b>' +
+  [["#1D9E75", "Done"], ["#F08A24", "Next step"], ["#E3E5E0", "Still to do"], ["#8B5CF6", "Waiting for parts"], ["#E24B4A", "Overdue"], ["#8A8F87", "New request (not taken)", 1]]
+    .map(([c, t, edge]) => '<span><i style="background:' + c + (edge ? ';width:4px;height:14px;border-radius:2px' : '') + '"></i>' + t + '</span>').join("") + '</div>';
 const homeGroup = (title, rows) => rows.length ? '<h3 class="homegrp">' + esc(title) + ' <span>' + rows.length + '</span></h3><ul class="joblist">' + rows.join("") + '</ul>' : '';
 // Jobs › "By specialist" tab: each MDR specialist's open jobs, Confirmed (to collect) above In Progress (collected),
 // with a progress line under every job. Overdue = more business days since handover than the lead time.
@@ -4469,7 +4520,7 @@ const SPEC_PAL = [["#E1F5EE","#085041"],["#EEEDFE","#3C3489"],["#FBEAF0","#72243
 const specCol = n => pfCol(n);
 const specIni = n => n === "Unassigned" ? "?" : n.split(/\s+/).map(s => s[0] || "").join("").slice(0, 2).toUpperCase();
 const specAv = (n, big) => pfAvatar(n, "spav" + (big ? " big" : ""));
-const SPEC_SECT = { New: ["#EF9F27", "New request", "not taken yet"], Confirmed: ["#378ADD", "To receive", "accepted, printer not received yet"], "In Progress": ["#1D9E75", "Received", "in progress, being serviced"] };
+const SPEC_SECT = { New: ["#8A8F87", "New request", "not taken yet"], Confirmed: ["#F08A24", "To receive", "accepted, printer not received yet"], Onsite: ["#F08A24", "On-site visit", "we go to the customer; no receive or return, only the service report"], "In Progress": ["#1D9E75", "Received", "in progress, being serviced"] };
 const canCancel = j => !!(isAdmin() || isMine(j));
 const cancelBtn = (no, label) => '<button type="button" class="mini cancelbtn" data-canceljob="' + esc(no) + '" data-label="' + esc(label || "") + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === no ? 'Cancelling…' : 'Cancel job') + '</button>';
 // A part is waiting until it is in stock / has arrived. What it is waiting on, in words:
@@ -4479,7 +4530,7 @@ function specSteps(j, isReq){
   const lead = (DASH.data && DASH.data.leadDays) || 7, late = !isReq && jobDays(j) > lead;
   const onsite = !isReq && isOnsiteJob(j);
   const names = onsite ? ["Accepted", "On-site visit", "Serviced", "Done"] : ["Accepted", "Received", "In progress", "Serviced", "Returned"];
-  const done = isReq ? 0 : j.status === "Confirmed" && !j.handover && !onsite ? 1 : jobNext(j).stage === 3 ? (onsite ? 3 : 4) : 2;
+  const done = isReq ? 0 : j.status === "Confirmed" && !j.handover && !onsite ? 1 : onsite ? (j.report || j.savedReport ? 3 : 1) : jobNext(j).stage === 3 ? 4 : 2;
   const wait = isReq ? [] : partsWaiting(j.quoteNo);
   const waitTip = wait.map(x => "• " + x.part + (x.qty > 1 ? " ×" + x.qty : "") + " (" + ptWaitWhy(x) + ")").join("\n");
   return '<div class="spsteps" aria-label="Progress: ' + (done ? names[done - 1] + ' done' : 'not taken yet') + (wait.length ? ', waiting for parts' : '') + '">' + names.map((s, i) => {
@@ -4495,7 +4546,7 @@ function specJobRow(j){
   const stCls = late ? ' late' : partsWaiting(j.quoteNo).length && j.status === "In Progress" ? ' st-wait' : j.status === "Confirmed" && !j.handover ? ' st-recv' : ' st-prog';
   return '<li class="sprow' + stCls + '"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') +
       '<small>' + esc(jobMachine(j) || j.serviceType || "") + '</small></div>' +
-      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + mdrReadyBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + navBlock(j, false) + specSteps(j) + '</li>';
+      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + navBlock(j, false) + specSteps(j) + '</li>';
 }
 function specReqRow(r){
   return '<li class="sprow st-new"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
@@ -4507,7 +4558,7 @@ function specHtml(open, waiting){
   if(waiting !== null) return waiting;
   const lead = (DASH.data && DASH.data.leadDays) || 7, reqs = REQ.list || [];
   const who = j => String(j.technician || "").trim() || "Unassigned";
-  const items = open.map(j => ({ j, who: who(j), st: j.status })).concat(reqs.map(r => ({ r, who: "Unassigned", st: "New" })));
+  const items = open.map(j => ({ j, who: who(j), st: j.status === "Confirmed" && isOnsiteJob(j) ? "Onsite" : j.status })).concat(reqs.map(r => ({ r, who: "Unassigned", st: "New" })));
   if(!items.length) return '<p class="hint">No open jobs.</p>';
   const people = [...new Set(items.map(x => x.who))].sort((a, b) => (b === ME()) - (a === ME()) || (a === "Unassigned") - (b === "Unassigned") || a.localeCompare(b));
   const isLate = x => x.j && jobDays(x.j) > lead;
@@ -4520,8 +4571,8 @@ function specHtml(open, waiting){
     people.map(n => { const xs = items.filter(x => x.who === n); return '<button type="button" role="tab" data-specwho="' + esc(n) + '" aria-selected="' + (sel === n) + '">' + specAv(n) + esc(label(n)) + ' · ' + xs.length + (xs.some(isLate) ? '<span class="spdot" title="Has an overdue job"></span>' : '') + '</button>'; }).join("") + '</div>';
   const cards = people.filter(n => sel === "all" || sel === n).map(n => {
     const xs = items.filter(x => x.who === n), closed = !!SPEC_CLOSED[n];
-    const summ = ["New", "Confirmed", "In Progress"].map(s => { const c = xs.filter(x => x.st === s).length; return c ? c + " " + SPEC_SECT[s][1].toLowerCase() : ""; }).filter(Boolean).join(" · ");
-    const body = closed ? '' : ["New", "Confirmed", "In Progress"].map(s => {
+    const summ = ["New", "Confirmed", "Onsite", "In Progress"].map(s => { const c = xs.filter(x => x.st === s).length; return c ? c + " " + SPEC_SECT[s][1].toLowerCase() : ""; }).filter(Boolean).join(" · ");
+    const body = closed ? '' : ["New", "Confirmed", "Onsite", "In Progress"].map(s => {
       const rs = xs.filter(x => x.st === s).sort((a, b) => (b.j ? jobDays(b.j) : 0) - (a.j ? jobDays(a.j) : 0)); if(!rs.length) return '';
       return '<div class="splbl"><i style="background:' + SPEC_SECT[s][0] + '"></i>' + SPEC_SECT[s][1] + ' · ' + rs.length + ' <em>' + SPEC_SECT[s][2] + '</em></div><ul class="joblist spjobs">' +
         rs.map(x => x.r ? specReqRow(x.r) : specJobRow(x.j)).join("") + '</ul>';
@@ -4529,7 +4580,7 @@ function specHtml(open, waiting){
     return '<section class="spcard"><button type="button" class="sphd" data-spectoggle="' + esc(n) + '" aria-expanded="' + !closed + '">' + specAv(n, true) +
       '<span class="spnm"><b>' + esc(n === ME() ? n + " (you)" : n) + '</b><small>' + (pfOf(n).title ? esc(pfOf(n).title) + ' · ' : '') + summ + '</small></span><span class="spchev" aria-hidden="true">' + (closed ? '⌄' : '⌃') + '</span></button>' + body + '</section>';
   }).join("");
-  return stats + chips + cards;
+  return stats + mdrLegend() + chips + cards;
 }
 let MS = { data: null, loading: false, err: "" };
 async function loadMyStats(){
@@ -4572,7 +4623,7 @@ function homeHtml(){
   if(HOME_TAB === "spec") HOME_TAB = "all"; // By specialist moved to New requests > Taken
   if(HOME_TAB === "current"){
     body = waiting !== null ? waiting : mine.length
-      ? homeGroup("Jobs on hand", mine.map(j => homeJobRow(j, false)))
+      ? homeGroup("Jobs on hand", mine.map(j => homeJobRow(j, false))) + (mine.length ? mdrLegend() : "")
       : '<p class="hint">You have no open jobs.' + (nNew ? ' Take one from the Job board.' : '') + '</p>';
   } else if(HOME_TAB === "spec"){
     body = specHtml(open, waiting);
