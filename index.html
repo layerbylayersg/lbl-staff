@@ -474,6 +474,7 @@
   .sptop .jlbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;min-width:0}
   @media (min-width:521px){ .sptop .jlbtns button.primary{order:9;margin-left:auto} }
   .reqact{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+  .dashmsel{padding:8px 34px 8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);font-weight:600;max-width:100%}
   .prdlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
   .prdlg::backdrop{background:rgba(20,25,15,.45)} .prdhead small{display:block;color:var(--muted,#6b6f68);font-size:13px;margin-top:2px}
   .prdlg .f{display:block;margin-top:12px} .prdlg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd)}
@@ -3702,7 +3703,7 @@ function tbMore(){
 function renderTabbar(){
   const bar = document.getElementById("tabbar"); if(!bar || !TB_NAME) return;
   if(TB_MODE === "ops") TB_MODE = "dash"; // admins' Home
-  if(typeof TB_ICON !== "undefined" && !TB_ICON.print) TB_ICON.print = '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>';
+  if(typeof TB_ICON !== "undefined" && !TB_ICON.print) TB_ICON.print = '<rect x="2" y="18" width="20" height="3" rx="1"/><path d="M5 18V4h14v14"/><path d="M5 10h14"/><rect x="10" y="8" width="4" height="5" rx=".8"/><path d="M12 13v1.3"/><path d="M7 16h10"/>';
   const slots = tbSlots(), inMore = !slots.includes(TB_MODE);
   const n = (typeof REQ !== "undefined" && REQ.list) ? REQ.list.length : 0;
   bar.innerHTML = slots.map(k => '<button type="button" data-tb="' + k + '"' + (k === TB_MODE ? ' aria-current="page"' : '') + '>' + tbIcon(k) +
@@ -3869,7 +3870,7 @@ function reqHtml(){
         (r.issue ? '<small class="reqissue">' + esc(r.issue) + (r.issueFull && r.issueFull.length > r.issue.length ? '…' : '') + '</small>' : '') + '</div><span class="rschev" aria-hidden="true">' + (open ? '⌃' : '⌄') + '</span></button>' +
         (isAdmin() ? '<div class="reqnav">' + navBlock({ quoteNo: r.quoteNo, name: r.name, contact: r.contact, machine: r.machine }, false) + '</div>' : '') +
         (open ? details(r) : '') +
-        '<div class="reqact">' + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>'; }).join("") + '</ul>');
+        '<div class="reqact">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>'; }).join("") + '</ul>');
   return list + (REQ.msg ? '<p class="hostatus ' + REQ.kind + '">' + esc(REQ.msg) + '</p>' : '') + alertsHtml();
 }
 // Taken tab: jobs taken and not finished (Confirmed, not handed over, can be released; or In Progress). The taker sees their own, admins see all.
@@ -3931,7 +3932,7 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden && doc
 const DASH_CARDS = [
   { title: "New job requests", go: "requests", goLabel: "Open", html: () => !REQ.loaded ? '<p class="hint">' + (REQ.loading ? "Loading requests…" : "") + '</p>'
       : '<p class="hint">' + (REQ.list.length ? REQ.list.length + " waiting for someone to take " + (REQ.list.length === 1 ? "it" : "them") + "." : "None waiting. Everything has been taken.") + '</p>', wide: true },
-  { title: "This month", html: () => dashMonthHtml(), wide: true },
+  { title: "Month", html: () => dashMonthHtml(), wide: true },
   { title: "Product sales", html: () => dashSalesHtml(), wide: true },
   { title: "3D Printing & Design", html: () => dashPrintHtml(), wide: true },
   { title: "Job mix, last 6 months", html: () => dashMixHtml() },
@@ -3942,7 +3943,7 @@ const DASH_CARDS = [
 ];
 // Numbers from Apps Script v8+ dashData: service reports (jobs, printers, MFMS, repair jobs), Xero (money received),
 // the job sheet (pipeline). Repair job = the report's "Repair job" tick (ticked by itself when a part is fitted).
-let DASH = { data: null, loading: false, error: "" }, dashMonth = "this";
+let DASH = { data: null, loading: false, error: "" }, dashMonth = 0; // index into DASH.data.months (0 = this month)
 async function loadDash(fresh){
   if(DASH.loading) return;
   DASH.loading = true; if(fresh) renderDash();
@@ -3960,13 +3961,13 @@ const dWait = () => DASH.data ? null : (DASH.error ? '<p class="hint">' + esc(DA
 const dPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function dashMonthHtml(){
   const w = dWait(); if(w !== null) return w;
-  const M = DASH.data.months, idx = dashMonth === "last" ? 1 : 0, m = M[idx] || {}, prev = M[idx + 1] || {};
+  const M = DASH.data.months, idx = (+dashMonth || 0), m = M[idx] || {}, prev = M[idx + 1] || {};
   const delta = (a, b) => { if(idx === 0 || a === null || b === null || b === undefined || !b) return ""; // the current month isn't over: no comparison const d = Math.round((a - b) / b * 100);
     return '<em class="' + (d >= 0 ? "dup" : "ddown") + '">' + (d >= 0 ? "▲ " : "▼ ") + Math.abs(d) + '% vs ' + esc(dMonthName(prev.month, true)) + '</em>'; };
   const tile = (n, label, sub, cls) => '<div class="dtile' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
   const hasMoney = m.received !== null && m.received !== undefined;
   return '<div class="cldtop"><div class="cldtotal"><span>' + esc(dMonthName(m.month || "2000-01")) + (idx === 0 ? ' · so far' : ' · vs ' + esc(dMonthName(prev.month || "2000-01"))) + '</span></div>' +
-      '<div class="seg cldseg" role="tablist" aria-label="Month"><button type="button" role="tab" data-dashmonth="this" aria-selected="' + (dashMonth !== "last") + '">This month</button><button type="button" role="tab" data-dashmonth="last" aria-selected="' + (dashMonth === "last") + '">Last month</button></div></div>' +
+      '<select class="dashmsel" data-dashmonthsel="1" aria-label="Month">' + M.map((x, i) => '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + esc((i === 0 ? "This month · " : i === 1 ? "Last month · " : "") + dMonthName(x.month)) + '</option>').join("") + '</select></div>' +
     '<div class="dtiles">' +
       (hasMoney ? tile(dMoney(m.received), "Received", (m.payments || 0) + " payment" + (m.payments === 1 ? "" : "s") + " in Xero " + delta(m.received, prev.received), "money")
         : tile("–", "Received", DASH.data.xeroError ? "Xero: " + esc(DASH.data.xeroError) : "Xero not connected", "money")) +
@@ -4014,7 +4015,7 @@ function dashPipeHtml(){
 }
 function dashTopHtml(){
   const w = dWait(); if(w !== null) return w;
-  const m = DASH.data.months[dashMonth === "last" ? 1 : 0] || {};
+  const m = DASH.data.months[(+dashMonth || 0)] || {};
   const list = (items, title, empty) => { const max = Math.max.apply(null, (items || []).map(x => x.n).concat([1]));
     return '<div class="dtop"><h3>' + title + '</h3>' + ((items || []).length ? '<ol>' + items.map(x => '<li><span>' + esc(x.name) + '</span><i style="width:' + Math.round(x.n / max * 100) + '%"></i><b>' + x.n + '</b></li>').join("") + '</ol>' : '<p class="hint">' + empty + '</p>') + '</div>'; };
   return '<p class="hint" style="margin-top:0">' + esc(dMonthName(m.month || "2000-01")) + ' (switch month at the top)</p><div class="dtops">' +
@@ -4025,7 +4026,7 @@ function dashTopHtml(){
 // + every other channel in full. Gross profit = received on items with a known cost - their cost.
 function dashSalesHtml(){
   const w = dWait(); if(w !== null) return w;
-  const m = DASH.data.months[dashMonth === "last" ? 1 : 0] || {}, ps = m.productSales;
+  const m = DASH.data.months[(+dashMonth || 0)] || {}, ps = m.productSales;
   if(ps === undefined) return '<p class="hint">These numbers need the latest Apps Script.</p>';
   if(!ps) return '<p class="hint">Could not read product sales from Xero.</p>';
   const tile = (n, label, sub, cls) => '<div class="dtile' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
@@ -4049,7 +4050,7 @@ function dashSalesHtml(){
 // 3D Printing & Design card: approved Xero invoices on account 203, Design and Printing Services (Apps Script DashSales.gs, months[i].printing).
 function dashPrintHtml(){
   const w = dWait(); if(w !== null) return w;
-  const m = DASH.data.months[dashMonth === "last" ? 1 : 0] || {}, pr = m.printing;
+  const m = DASH.data.months[(+dashMonth || 0)] || {}, pr = m.printing;
   if(pr === undefined) return '<p class="hint">These numbers need the latest Apps Script.</p>';
   if(!pr) return '<p class="hint">Could not read printing jobs from Xero.</p>';
   const tile = (n, label, sub, cls) => '<div class="dtile' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
@@ -7162,5 +7163,5 @@ window.addEventListener("hashchange", () => { if(qtOn() && !document.body.classL
   window.addEventListener("beforeunload", e=>{ if(dirty || hoDirty || rsDirty || Object.values(hoStash).some(x => x.hoDirty)){ e.preventDefault(); e.returnValue = ""; } });
 })();
 </script>
-</body>
+<script>document.addEventListener("change", e => { const t = e.target; if(t && t.dataset && t.dataset.dashmonthsel){ dashMonth = +t.value || 0; renderDash(); } });</script></body>
 </html>
