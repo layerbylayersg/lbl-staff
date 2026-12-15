@@ -473,6 +473,7 @@
   .sptop{flex-direction:column;align-items:stretch !important} .sptop .jlmain{flex:none}
   .sptop .jlbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;min-width:0}
   @media (min-width:521px){ .sptop .jlbtns button.primary{order:9;margin-left:auto} }
+  .reqact{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
   .prdlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
   .prdlg::backdrop{background:rgba(20,25,15,.45)} .prdhead small{display:block;color:var(--muted,#6b6f68);font-size:13px;margin-top:2px}
   .prdlg .f{display:block;margin-top:12px} .prdlg textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd)}
@@ -3832,9 +3833,9 @@ let REQ_OPEN = lsGet("lbl-req-open") || {}; // request numbers the user has expa
 function reqHtml(){
   const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return !t || isNaN(m) ? "" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   const yes = v => /^y/i.test(String(v || ""));
-  const tags = r => [yes(r.transport) ? '<i class="reqtag warn">🚚 Transport' + (r.stairs && !/^(0|no|none|-)?$/i.test(String(r.stairs)) ? ' · stairs ' + esc(r.stairs) : '') + '</i>' : '<i class="reqtag">🏠 Walk-in</i>',
+  const tags = r => [isOnsiteMode(r.mode) ? '<i class="reqtag warn">📍 On-site' + (r.onsitePart ? ': ' + esc(r.onsitePart) : '') + '</i>' : yes(r.transport) ? '<i class="reqtag warn">🚚 Transport' + (r.stairs && !/^(0|no|none|-)?$/i.test(String(r.stairs)) ? ' · stairs ' + esc(r.stairs) : '') + '</i>' : '<i class="reqtag">🏠 Walk-in</i>',
       r.quoteStatus ? '<i class="reqtag' + (/manual/i.test(r.quoteStatus) ? ' bad' : '') + '">' + esc(r.quoteStatus) + '</i>' : '',
-      r.mode && /onsite|remote/i.test(r.mode) ? '<i class="reqtag">' + esc(r.mode) + '</i>' : '',
+      r.mode && /remote/i.test(r.mode) ? '<i class="reqtag">' + esc(r.mode) + '</i>' : '',
       isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : ''].filter(Boolean).join("");
   const row = (k, v, html) => v ? '<div class="reqrow"><span>' + k + '</span><b>' + (html ? v : esc(v)) + '</b></div>' : "";
   const details = r => '<div class="reqdetail">' +
@@ -3868,7 +3869,7 @@ function reqHtml(){
         (r.issue ? '<small class="reqissue">' + esc(r.issue) + (r.issueFull && r.issueFull.length > r.issue.length ? '…' : '') + '</small>' : '') + '</div><span class="rschev" aria-hidden="true">' + (open ? '⌃' : '⌄') + '</span></button>' +
         (isAdmin() ? '<div class="reqnav">' + navBlock({ quoteNo: r.quoteNo, name: r.name, contact: r.contact, machine: r.machine }, false) + '</div>' : '') +
         (open ? details(r) : '') +
-        '<div class="reqact"><button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>'; }).join("") + '</ul>');
+        '<div class="reqact">' + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>'; }).join("") + '</ul>');
   return list + (REQ.msg ? '<p class="hostatus ' + REQ.kind + '">' + esc(REQ.msg) + '</p>' : '') + alertsHtml();
 }
 // Taken tab: jobs taken and not finished (Confirmed, not handed over, can be released; or In Progress). The taker sees their own, admins see all.
@@ -4332,8 +4333,8 @@ const modeBtn = j => j.status === "Confirmed" && !j.handover && "serviceMode" in
   ? '<button type="button" class="mini" data-jobmode="' + esc(j.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (isOnsiteJob(j) ? '🏭 Back to workshop' : '📍 Make on-site') + '</button>' : '';
 document.getElementById("dashPane").addEventListener("click", async e => {
   const b = e.target.closest("button[data-jobmode]"); if(!b) return;
-  const j = JOBS.find(x => x.quoteNo === b.dataset.jobmode); if(!j) return;
-  const toOnsite = !isOnsiteJob(j);
+  const no = b.dataset.jobmode, rq = (REQ.list || []).find(x => x.quoteNo === no), jb = JOBS.find(x => x.quoteNo === no), j = rq || jb; if(!j) return;
+  const isReq = !!rq, toOnsite = isReq ? !isOnsiteMode(j.mode) : !isOnsiteJob(j);
   let part = "";
   if(toOnsite){
     part = (prompt("Make " + j.quoteNo + " (" + (j.name || "") + ") an on-site job.\n\nOn-site is for a known part replacement. Which part will you replace on site?", j.onsitePart || "") || "").trim();
@@ -4343,11 +4344,12 @@ document.getElementById("dashPane").addEventListener("click", async e => {
   try{
     const out = await callSheet({ action: "jobMode", quoteNo: j.quoteNo, mode: toOnsite ? "Onsite" : "Workshop", onsitePart: part });
     if(out.result !== "success") toast("Not changed: " + out.message);
-    else { j.serviceMode = out.serviceMode; j.onsitePart = out.onsitePart || ""; keepJobs();
+    else { [(REQ.list || []).find(x => x.quoteNo === no), JOBS.find(x => x.quoteNo === no), rq, jb].filter(Boolean).forEach(x => { x.serviceMode = x.mode = out.serviceMode; x.onsitePart = out.onsitePart || ""; }); if(jb) keepJobs();
       toast(toOnsite ? j.quoteNo + " is now on-site: no handover, do the Service report at the customer's. Update the Xero quote (on-site surcharge + Repair Job, no transport)." : j.quoteNo + " is back to the workshop flow. Update the Xero quote if it had the on-site surcharge."); }
   }catch(err){ toast("Not changed: no connection? Try again."); }
   REQ.busy = ""; renderDash();
 });
+const reqModeBtn = r => isAdmin() && "mode" in r ? '<button type="button" class="mini" data-jobmode="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (isOnsiteMode(r.mode) ? '🏭 Back to workshop' : '📍 Make on-site') + '</button>' : '';
 const mdrReadyBtn = j => !isOnsiteJob(j) && jobNext(j).stage === 3 ? '<button type="button" class="mini" data-mdrready="' + esc(j.quoteNo) + '">📲 Ready → WhatsApp</button>' : '';
 function openReadyDlg(ref, job){
   const o = job || PR.orders.find(x => x.ref === ref); if(!o) return;
@@ -4506,7 +4508,7 @@ function homeJobRow(j, showTech){
 function homeReqRow(r){
   return '<li><div class="jlmain"><b>' + esc(r.quoteNo) + '</b> · ' + esc(r.name || "") + '<small>' + esc(r.machine || r.type || "Job request") + '</small>' +
       '<div class="reqtags"><i class="reqtag">Unassigned</i><i class="reqtag warn">New</i>' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') + '</div></div>' +
-    '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>';
+    '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></li>';
 }
 const mdrLegend = () => '<div class="mdrleg" aria-label="Colour guide"><b>Colours</b>' +
   [["#1D9E75", "Done"], ["#F08A24", "Next step"], ["#E3E5E0", "Still to do"], ["#8B5CF6", "Waiting for parts"], ["#E24B4A", "Overdue"], ["#8A8F87", "New request (not taken)", 1]]
@@ -4551,7 +4553,7 @@ function specJobRow(j){
 function specReqRow(r){
   return '<li class="sprow st-new"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
       '<small>' + esc(r.machine || r.type || "Job request") + ' · ' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</small></div>' +
-      '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></div>' + navBlock({ quoteNo: r.quoteNo, name: r.name, contact: r.contact, machine: r.machine }, false) + specSteps(r, true) + '</li>';
+      '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></div>' + navBlock({ quoteNo: r.quoteNo, name: r.name, contact: r.contact, machine: r.machine }, false) + specSteps(r, true) + '</li>';
 }
 function specHtml(open, waiting){
   loadProfiles();
