@@ -705,6 +705,13 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   body.mode-as #asView{display:block}
   body.mode-as .layout,body.mode-as .mobiletabs,body.mode-as #saveStatus,body.mode-as #hoView,body.mode-as #clView,body.mode-as #rsView,body.mode-as #stView,body.mode-as #dashView,body.mode-as #plView,body.mode-as #bbView,body.locked #asView{display:none!important}
   .aslist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px} .aslist li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)} .ashead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between} .ashead small{display:block;color:var(--ink-2)} .ashead .amt{white-space:nowrap} .aslist details{margin-top:6px;font-size:13.5px;color:var(--ink-2)} .aslist summary{cursor:pointer;color:var(--green-ink)}
+  #pmView{display:none}
+  body.mode-pm #pmView{display:block}
+  body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
+  .pmcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em}
+  .pmpreview{margin:0 0 12px;font-weight:600;color:var(--green-ink)} .pmpreview:empty{display:none}
+  .pmcodes{width:100%;box-sizing:border-box;min-height:160px;margin:4px 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);color:var(--ink)}
+  .pmuses{margin:8px 0;font-size:13.5px;color:var(--ink-2)} .pmuses summary{cursor:pointer;color:var(--green-ink)} .pmuses ul{margin:6px 0 0;padding-left:18px}
   #plView{display:none}
   body.mode-pl #plView{display:block}
   body.mode-pl .layout,body.mode-pl .mobiletabs,body.mode-pl #saveStatus,body.mode-pl #hoView,body.mode-pl #clView,body.mode-pl #rsView,body.mode-pl #stView,body.mode-pl #dashView,body.locked #plView{display:none!important}
@@ -1187,6 +1194,7 @@ body.locked #qtView{display:none}
     <button type="button" id="modeAs" aria-pressed="false">Assets</button>
     <button type="button" id="modePl" aria-pressed="false">Plans</button>
     <button type="button" id="modeBb" aria-pressed="false">Buyback</button>
+    <button type="button" id="modePm" aria-pressed="false" hidden>Promos</button>
     <button type="button" id="modeOps" class="after" aria-pressed="false" hidden><span class="lg">Operations</span><span class="sm">Ops</span></button>
   </div>
   <button type="button" class="techsw" id="barTech" role="switch" aria-checked="false" hidden title="Preview the site as a technician"><span class="techsw-t"><i></i></span><span class="techsw-l">Technician view</span></button><button type="button" class="who" id="barWho" hidden title="My account"></button>
@@ -1228,6 +1236,7 @@ body.locked #qtView{display:none}
 <main id="asView"><div class="howrap" id="asPane"></div></main>
 <main id="plView"><div class="howrap" id="plPane"></div></main>
 <main id="bbView"><div class="howrap" id="bbPane"></div></main>
+<main id="pmView"><div class="howrap" id="pmPane"></div></main>
 
 <dialog id="acctDlg" aria-labelledby="acctTitle">
   <header><h2 id="acctTitle">My account</h2><button type="button" id="acctClose">Close</button></header>
@@ -1482,7 +1491,7 @@ function showWho(){
   const st = document.getElementById("acctStaff"); if(st) st.hidden = !(isAdmin());
   const ops = document.getElementById("modeOps"); if(ops) ops.hidden = true; // Operations is Home now
   document.body.classList.toggle("adminbar", isAdmin()); // admins: job screens under the MDR menu // Operations: admins only
-  ["modeRs", "modeAs", "modePl", "modeBb"].forEach(id => { const b = document.getElementById(id); if(b) b.hidden = !isAdmin(); });
+  ["modeRs", "modeAs", "modePl", "modeBb", "modePm"].forEach(id => { const b = document.getElementById(id); if(b) b.hidden = !isAdmin(); });
   const hb = document.getElementById("modeDash"); if(hb) hb.textContent = isAdmin() ? "Home" : "My jobs";
   if(typeof TB_NAME !== "undefined" && TB_NAME) TB_NAME.dash = isAdmin() ? "Home" : "My jobs";
   const tb = document.getElementById("barTech");
@@ -3656,6 +3665,8 @@ function setMode(m){
   document.getElementById("modePl").setAttribute("aria-pressed", String(m === "plans"));
   document.body.classList.toggle("mode-bb", m === "buyback");
   document.getElementById("modeBb").setAttribute("aria-pressed", String(m === "buyback"));
+  document.body.classList.toggle("mode-pm", m === "promos");
+  document.getElementById("modePm").setAttribute("aria-pressed", String(m === "promos"));
   document.getElementById("modeReport").setAttribute("aria-pressed", String(m === "report"));
   document.getElementById("modeHo").setAttribute("aria-pressed", String(m === "handover"));
   document.getElementById("modeTo").setAttribute("aria-pressed", String(m === "takeover"));
@@ -3674,6 +3685,7 @@ function setMode(m){
   if(m === "print"){ renderDash(); loadPrints(); }
   if(m === "staff"){ renderSt(); loadStaffList(); }
   if(m === "buyback"){ renderBb(); loadBb(); }
+  if(m === "promos"){ renderPm(); loadPm(); }
   if(m === "assets"){ renderAs(); loadAssets(); }
   if(m === "plans"){ renderPl(); loadPlans(); }
   else if(typeof rsDemo !== "undefined" && rsDemo){ rsDemo = null; rs = rsBlank(); rsDirty = false; RS.loaded = false; }
@@ -3689,6 +3701,7 @@ document.getElementById("modeRs").addEventListener("click", () => setMode("resto
 document.getElementById("modeAs").addEventListener("click", () => setMode("assets"));
 document.getElementById("modePl").addEventListener("click", () => setMode("plans"));
 document.getElementById("modeBb").addEventListener("click", () => setMode("buyback"));
+document.getElementById("modePm").addEventListener("click", () => setMode("promos"));
 document.getElementById("modeOps").addEventListener("click", () => setMode("ops"));
 document.getElementById("modePrint").addEventListener("click", () => setMode("print"));
 // MDR menu: opens under its button (fixed, so the scrolling phone tab row cannot clip it); closes on pick or outside tap
@@ -3718,6 +3731,7 @@ var TB_ICON = {
   claim: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
   plans: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   assets: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  promos: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   buyback: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
   handover: '<path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
   report: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
@@ -3726,13 +3740,13 @@ var TB_ICON = {
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>'
 };
 var TB_NAME = { print: "Prints", dash: "Home", requests: "Jobs", restock: "Inventory", ops: "Ops", claim: "Petrol", plans: "Plans", assets: "Assets",
-  buyback: "Buyback", handover: "Receive", report: "Report", takeover: "Return", staff: "Staff" };
+  buyback: "Buyback", promos: "Promos", handover: "Receive", report: "Report", takeover: "Return", staff: "Staff" };
 var TB_MODE = TB_MODE || "report";
 function tbIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TB_ICON[k] || "") + '</svg>'; }
 function tbSlots(){ return (isAdmin()) ? ["dash", "requests", "print", "restock"] : ["dash", "requests", "report", "print"]; }
 function tbMore(){
   const shown = tbSlots();
-  return { tools: (isAdmin() ? ["claim", "plans", "assets", "buyback"] : ["handover", "takeover", "claim"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
+  return { tools: (isAdmin() ? ["claim", "plans", "assets", "buyback", "promos"] : ["handover", "takeover", "claim"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
 }
 function renderTabbar(){
   const bar = document.getElementById("tabbar"); if(!bar || !TB_NAME) return;
@@ -5405,6 +5419,210 @@ bbPane.addEventListener("click", async e => {
       if(out.result !== "success"){ bbStatus("err", out.message || "Could not save."); b.disabled = false; return; }
       Object.assign(u, ch); BB.edit = null; renderBb(); bbStatus("ok", "Saved: " + u.bbNo + " is " + u.status + ".");
     }catch(err){ bbStatus("err", "No connection. Try again."); b.disabled = false; }
+  }
+});
+
+/* ---------- Promo codes (Apps Script API 10: promoList, promoCreate, promoBatch, promoUpdate; Promos.gs) ----------
+   Admins make and manage promo codes for Servicing, Repairs and 3D Printing. Codes live in the Discounts tab of
+   LBL_PrintingOps (the list /print checkout reads); uses are its Redemptions rows. Codes are switched off, never deleted. */
+const PM_SERVICES = ["Servicing", "Repairs", "3D Printing"];
+const PM_FILTERS = [["Active", "Active"], ["Scheduled", "Scheduled"], ["Used up", "Used up"], ["Expired", "Expired"], ["Off", "Off"], ["all", "All"]];
+const PM_CODE_RE = /^[A-Z0-9-]{3,20}$/;
+function pmBlank(){ return { kind: "one", code: "", random: false, prefix: "", count: "20", appliesTo: ["Servicing", "Repairs"], type: "Percent", value: "", minOrder: "", starts: "", expires: "", maxUses: "", notes: "" }; }
+let PM = { list: [], uses: [], loaded: false, loading: false, msg: "", view: "codes", filter: "Active", find: "", open: "", edit: null, saving: false, last: null, today: "" };
+let pm = pmBlank();
+const pmApiOk = () => !!(SESSION && SESSION.api >= 10);
+function pmStatus(kind, msg){ const el = document.getElementById("pmStatus"); if(el){ el.className = "hostatus " + kind; el.textContent = msg; } }
+const pmOff = t => t.type === "Percent" ? Number(t.value) + "% off" : "$" + money(t.value) + " off";
+const pmList = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : (a[0] || "");
+function pmDate(s){ return s ? new Date(s + "T00:00:00").toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" }) : ""; }
+/** "10% off Servicing and Repairs · min $50 · until 31 Jan 2027" */
+function pmTerms(t){
+  return pmOff(t) + " " + pmList(t.appliesTo || []) + (Number(t.minOrder) > 0 ? " · min order $" + money(t.minOrder) : "") +
+    (t.starts ? " · from " + pmDate(t.starts) : "") + (t.expires ? " · until " + pmDate(t.expires) : "");
+}
+async function loadPm(){
+  if(PM.loading || !pmApiOk()) return; PM.loading = true;
+  try{
+    const out = await callSheet({ action: "promoList" });
+    if(out.result !== "success"){ if(isAuthMsg(out.message)) lock(authText(out.message)); else { PM.msg = out.message || "Could not load the promo codes."; renderPm(); } return; }
+    PM.list = out.promos || []; PM.uses = out.uses || []; PM.today = out.today || ""; PM.loaded = true; PM.msg = ""; renderPm();
+  }catch(e){ PM.msg = "Could not load the promo codes. Check the connection and try again."; renderPm(); }
+  finally{ PM.loading = false; }
+}
+// Same checks as Promos.gs, so most mistakes are caught before sending.
+function pmMissing(){
+  const miss = [];
+  if(pm.kind === "one" && !pm.random && !PM_CODE_RE.test(pm.code.trim().toUpperCase())) miss.push("a code (3 to 20 letters, digits or dashes) or Random");
+  if(pm.kind === "batch"){
+    if(pm.prefix && !/^[A-Z0-9]{2,12}$/.test(pm.prefix.trim().toUpperCase())) miss.push("a prefix of 2 to 12 letters or digits");
+    const n = Number(pm.count); if(!(n >= 1 && n <= 200 && Math.floor(n) === n)) miss.push("how many codes (1 to 200)");
+  }
+  if(!pm.appliesTo.length) miss.push("what it applies to");
+  const v = Number(pm.value); if(!(v > 0)) miss.push("how much it takes off"); else if(pm.type === "Percent" && v > 100) miss.push("a percentage of 100 or less");
+  if(pm.starts && pm.expires && pm.expires < pm.starts) miss.push("an expiry after the start date");
+  if(pm.expires && PM.today && pm.expires < PM.today) miss.push("an expiry date that hasn't passed");
+  if(pm.kind === "one" && pm.maxUses !== "" && !(Number(pm.maxUses) >= 0 && Math.floor(Number(pm.maxUses)) === Number(pm.maxUses))) miss.push("max uses as a whole number");
+  return miss;
+}
+function pmChips(name, list, val){
+  return '<div class="chips" role="radiogroup">' + list.map(([v, t]) => '<label class="chip"><input type="radio" name="pm' + name + '" data-pmr="' + name + '" value="' + esc(v) + '"' + (v === val ? " checked" : "") + '>' + esc(t) + '</label>').join("") + '</div>';
+}
+function pmFormHtml(){
+  if(PM.last) return pmDoneHtml();
+  const one = pm.kind === "one", miss = pmMissing();
+  const preview = Number(pm.value) > 0 && pm.appliesTo.length ? pmTerms(pm) : "";
+  return '<div class="stage"><h2><span class="n">1</span>Code</h2>' + pmChips("kind", [["one", "One code"], ["batch", "Batch of single-use codes"]], pm.kind) +
+      '<div class="grid" style="margin-top:12px">' +
+      (one ? '<label class="f">Code<input data-pm="code" class="upper pmcode" value="' + esc(pm.random ? "" : pm.code) + '" placeholder="' + (pm.random ? "Made when you save" : "e.g. HOMMEET") + '" maxlength="20" autocapitalize="characters" autocomplete="off"' + (pm.random ? " disabled" : "") + '></label>' +
+          '<label class="plcheck" style="align-self:end"><input type="checkbox" data-pmcheck="random"' + (pm.random ? " checked" : "") + '> Random code (8 characters)</label>' +
+          '<p class="hint span2">Customers type this in, so short and easy to say works best. Letters, digits and dashes only.</p>'
+        : '<label class="f">Prefix<input data-pm="prefix" class="upper pmcode" value="' + esc(pm.prefix) + '" placeholder="e.g. HOMMEET" maxlength="12" autocapitalize="characters" autocomplete="off"></label>' +
+          '<label class="f">How many<input data-pm="count" type="number" inputmode="numeric" min="1" max="200" value="' + esc(pm.count) + '"></label>' +
+          '<p class="hint span2">Each code works once, e.g. ' + esc((pm.prefix.trim().toUpperCase() || "HOMMEET") + "-7KQ4XM") + '. Give one to each person.</p>') +
+    '</div></div>' +
+    '<div class="stage"><h2><span class="n">2</span>Applies to</h2><div class="chips">' +
+      PM_SERVICES.map(s => '<label class="chip"><input type="checkbox" data-pmsvc="' + esc(s) + '"' + (pm.appliesTo.includes(s) ? " checked" : "") + '>' + esc(s) + '</label>').join("") + '</div>' +
+      '<p class="hint">Servicing and Repairs codes come off the service lines only, never transport. Not for Care Plans.</p></div>' +
+    '<div class="stage"><h2><span class="n">3</span>Discount</h2>' + pmChips("type", [["Percent", "% off"], ["Fixed", "$ off"]], pm.type) +
+      '<div class="grid" style="margin-top:12px">' +
+      '<label class="f">' + (pm.type === "Percent" ? "Percent off" : "Amount off (S$)") + '<input data-pm="value" type="number" inputmode="decimal" min="0" step="any" value="' + esc(pm.value) + '"></label>' +
+      '<label class="f">Minimum order (S$)<input data-pm="minOrder" type="number" inputmode="decimal" min="0" step="any" value="' + esc(pm.minOrder) + '" placeholder="None"></label>' +
+    '</div></div>' +
+    '<div class="stage"><h2><span class="n">4</span>Limits</h2><div class="grid">' +
+      '<label class="f">Starts<input data-pm="starts" type="date" value="' + esc(pm.starts) + '"></label>' +
+      '<label class="f">Expires (works through this day)<input data-pm="expires" type="date" value="' + esc(pm.expires) + '"></label>' +
+      (one ? '<label class="f">Max uses<input data-pm="maxUses" type="number" inputmode="numeric" min="0" step="1" value="' + esc(pm.maxUses) + '" placeholder="No limit"></label>' : '') +
+      '<label class="f' + (one ? '' : ' span2') + '">Note<input data-pm="notes" maxlength="200" value="' + esc(pm.notes) + '" placeholder="e.g. Hommeet event, Jan 2027"></label>' +
+      '<p class="hint span2">Each customer can use a code once.' + (one ? ' Leave Max uses blank for no overall limit.' : '') + '</p>' +
+    '</div></div>' +
+    '<div class="stage">' + (preview ? '<p class="pmpreview" id="pmPreview">' + esc(preview) + '</p>' : '<p class="pmpreview" id="pmPreview"></p>') +
+      '<div class="hoactions"><button type="button" class="primary" id="pmSave" style="grid-column:1 / -1"' + (PM.saving ? " disabled" : "") + '>' +
+        (PM.saving ? "Saving…" : one ? "Create code" : "Create " + (Number(pm.count) || 0) + " codes") + '</button></div>' +
+      '<p class="hint" id="pmMiss"' + (miss.length ? '' : ' hidden') + '>Still needed: ' + esc(miss.join(", ")) + '.</p>' +
+      '<p class="hostatus" id="pmStatus" role="status"></p></div>';
+}
+function pmDoneHtml(){
+  const L = PM.last, many = L.codes.length > 1;
+  return '<div class="stage bbdone"><h2>✅ ' + (many ? L.codes.length + " codes created" : "Code created: " + esc(L.codes[0])) + '</h2>' +
+    '<p>' + esc(pmTerms(L.terms)) + '.</p>' +
+    (many ? '<textarea class="pmcodes" readonly aria-label="New codes">' + esc(L.codes.join("\n")) + '</textarea>' : '') +
+    '<div class="hoactions"><button type="button" class="primary" data-pmcopy="1">' + (many ? "Copy all codes" : "Copy code") + '</button>' +
+      (many ? '<button type="button" data-pmcsv="1">Download CSV</button>' : '') + '<button type="button" data-pmnew="1">Make another</button></div>' +
+    '<p class="hostatus" id="pmStatus" role="status"></p></div>';
+}
+function pmCodesHtml(){
+  if(!PM.loaded) return '<div class="stage"><p class="hint">' + esc(PM.msg || "Loading promo codes…") + '</p><p class="hostatus" id="pmStatus" role="status"></p></div>';
+  const words = PM.find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const inFilter = (p, f) => f === "all" || p.status === f;
+  const list = PM.list.filter(p => inFilter(p, PM.filter))
+    .filter(p => words.every(w => [p.code, p.notes, p.createdBy, (p.appliesTo || []).join(" ")].join(" ").toLowerCase().includes(w)));
+  const chip = ([f, t]) => '<button type="button" class="prchip" data-pmfilter="' + f + '" aria-pressed="' + (PM.filter === f) + '">' + t + ' <small>' + PM.list.filter(p => inFilter(p, f)).length + '</small></button>';
+  const tag = s => '<span class="tag ' + (s === "Active" ? "ok" : s === "Scheduled" ? "warn" : "off") + '">' + esc(s) + '</span>';
+  const row = p => { const open = PM.open === p.code;
+    return '<li class="rsrow' + (open ? " open" : "") + '"><button type="button" class="rsrowbtn" data-pmopen="' + esc(p.code) + '" aria-expanded="' + open + '">' +
+      '<span class="rsn"><span class="pmcode">' + esc(p.code) + '</span><small>' + esc(pmTerms(p)) + '</small><span class="rsm">' +
+        p.used + (p.maxUses ? " of " + p.maxUses : "") + ' used' + (p.lastUsed ? ' · last ' + esc(pmDate(p.lastUsed)) : '') + (p.notes ? ' · ' + esc(p.notes) : '') + '</span></span>' +
+      tag(p.status) + '<span class="rschev" aria-hidden="true">›</span></button>' + (open ? pmPanel(p) : '') + '</li>'; };
+  return '<div class="stage"><h2>Promo codes</h2>' +
+    '<div class="prchips" style="margin-bottom:10px">' + PM_FILTERS.map(chip).join("") + '</div>' +
+    '<label class="f rssearch">Search<input type="search" data-pmfind="1" value="' + esc(PM.find) + '" placeholder="Code, note or service" aria-label="Search promo codes"></label>' +
+    (list.length ? '<ul class="rslist">' + list.map(row).join("") + '</ul>' : '<p class="rsempty">No ' + (PM.filter === "all" ? "" : PM.filter.toLowerCase() + " ") + 'codes' + (words.length ? ' match' : '') + '.</p>') +
+    '<p class="hostatus" id="pmStatus" role="status"></p></div>';
+}
+function pmPanel(p){
+  const e = PM.edit || {}, val = k => e[k] !== undefined ? e[k] : p[k];
+  const uses = PM.uses.filter(u => u.code === p.code).slice().reverse();
+  const line = (k, v) => v ? '<div><span>' + k + '</span><b>' + esc(v) + '</b></div>' : '';
+  return '<div class="rspanel">' +
+    '<div class="bbfacts">' + line("Discount", pmOff(p) + (Number(p.minOrder) > 0 ? ", min order $" + money(p.minOrder) : "")) + line("Applies to", pmList(p.appliesTo || [])) +
+      line("Dates", (p.starts ? "from " + pmDate(p.starts) : "now") + (p.expires ? " until " + pmDate(p.expires) : ", no expiry")) +
+      line("Created", [p.createdBy, pmDate(p.createdOn)].filter(Boolean).join(", ")) + line("Changed", [p.changedBy, pmDate(p.changedOn)].filter(Boolean).join(", ")) + '</div>' +
+    (uses.length ? '<details class="pmuses"><summary>' + uses.length + ' use' + (uses.length === 1 ? '' : 's') + '</summary><ul>' +
+        uses.map(u => '<li><b>' + esc(u.ref || "No ref") + '</b> · ' + esc(u.email || "no email") + (u.date ? ' · ' + esc(pmDate(u.date)) : '') + '</li>').join("") + '</ul></details>'
+      : '<p class="hint">Not used yet.</p>') +
+    '<div class="grid">' +
+      '<label class="f">Expires<input type="date" data-pme="expires" value="' + esc(val("expires") || "") + '"></label>' +
+      '<label class="f">Max uses<input type="number" inputmode="numeric" min="0" step="1" data-pme="maxUses" value="' + esc(val("maxUses") || "") + '" placeholder="No limit"></label>' +
+      '<label class="f span2">Note<input data-pme="notes" maxlength="200" value="' + esc(val("notes") || "") + '"></label>' +
+    '</div>' +
+    '<p class="hint">Type, amount and what it applies to can\'t change once a code exists, so every use was on the same terms. Make a new code instead.</p>' +
+    '<div class="hoactions"><button type="button" class="primary" data-pmupdate="' + esc(p.code) + '">Save changes</button>' +
+      '<button type="button" data-pmtoggle="' + esc(p.code) + '">' + (p.active ? "Switch off" : "Switch on") + '</button>' +
+      '<button type="button" data-pmcopyone="' + esc(p.code) + '">Copy code</button></div></div>';
+}
+function renderPm(){
+  const pane = document.getElementById("pmPane"); if(!pane) return;
+  const tab = (v, t) => '<button type="button" role="tab" data-pmview="' + v + '" aria-selected="' + (PM.view === v) + '">' + t + '</button>';
+  pane.innerHTML = '<div class="subtabs"><div class="seg" role="tablist" aria-label="Promo codes">' + tab("codes", "Codes" + (PM.loaded ? " (" + PM.list.filter(p => p.status === "Active").length + " active)" : "")) + tab("new", "New code") + '</div></div>' +
+    (!pmApiOk() ? '<div class="stage"><p class="hint">Promo codes need the updated Apps Script (API 10, with Promos.gs). Ask an admin to deploy it, then log out and in again.</p></div>'
+      : PM.view === "new" ? pmFormHtml() : pmCodesHtml());
+}
+// Updates the preview, button label and missing list in place, so typing doesn't lose focus.
+function pmRefreshForm(){
+  const pv = document.getElementById("pmPreview"); if(pv) pv.textContent = Number(pm.value) > 0 && pm.appliesTo.length ? pmTerms(pm) : "";
+  const sv = document.getElementById("pmSave"); if(sv && !PM.saving) sv.textContent = pm.kind === "one" ? "Create code" : "Create " + (Number(pm.count) || 0) + " codes";
+  const ms = document.getElementById("pmMiss"), miss = pmMissing(); if(ms){ ms.hidden = !miss.length; ms.textContent = "Still needed: " + miss.join(", ") + "."; }
+}
+async function pmCopy(text, what){
+  try{ await navigator.clipboard.writeText(text); pmStatus("ok", what + " copied."); }
+  catch(e){ pmStatus("err", "Could not copy. Select the text and copy it yourself."); }
+}
+const pmSaveId = () => "pm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); // a retry never acts twice
+const pmPane = document.getElementById("pmPane");
+pmPane.addEventListener("input", e => {
+  const t = e.target;
+  if(t.dataset.pm){ pm[t.dataset.pm] = t.value; pmRefreshForm(); return; }
+  if(t.dataset.pmfind !== undefined){ PM.find = t.value; const pos = t.selectionStart; renderPm(); const f = pmPane.querySelector("[data-pmfind]"); if(f){ f.focus(); f.setSelectionRange(pos, pos); } return; }
+  if(t.dataset.pme){ PM.edit = PM.edit || {}; PM.edit[t.dataset.pme] = t.value; }
+});
+pmPane.addEventListener("change", e => {
+  const t = e.target;
+  if(t.dataset.pmr){ pm[t.dataset.pmr] = t.value; renderPm(); return; }
+  if(t.dataset.pmsvc){ const s = t.dataset.pmsvc; pm.appliesTo = t.checked ? PM_SERVICES.filter(x => x === s || pm.appliesTo.includes(x)) : pm.appliesTo.filter(x => x !== s); pmRefreshForm(); return; }
+  if(t.dataset.pmcheck === "random"){ pm.random = t.checked; renderPm(); return; }
+});
+pmPane.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.pmview){ PM.view = b.dataset.pmview; if(PM.view === "codes") loadPm(); renderPm(); return; }
+  if(b.dataset.pmfilter){ PM.filter = b.dataset.pmfilter; PM.open = ""; PM.edit = null; renderPm(); return; }
+  if(b.dataset.pmopen){ PM.open = PM.open === b.dataset.pmopen ? "" : b.dataset.pmopen; PM.edit = null; renderPm(); return; }
+  if(b.dataset.pmnew){ pm = pmBlank(); PM.last = null; renderPm(); scrollTo(0, 0); return; }
+  if(b.dataset.pmcopy && PM.last){ pmCopy(PM.last.codes.join("\n"), PM.last.codes.length > 1 ? "Codes" : "Code"); return; }
+  if(b.dataset.pmcopyone){ pmCopy(b.dataset.pmcopyone, "Code"); return; }
+  if(b.dataset.pmcsv && PM.last){
+    const csv = "Code,Discount,Applies to,Expires\n" + PM.last.codes.map(c => [c, pmOff(PM.last.terms), PM.last.terms.appliesTo.join(" / "), PM.last.terms.expires].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "promo-codes-" + (PM.last.codes[0].split("-")[0] || "batch") + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return;
+  }
+  if(b.id === "pmSave"){
+    const miss = pmMissing(); if(miss.length){ pmStatus("err", "Still needed: " + miss.join(", ") + "."); return; }
+    const terms = { appliesTo: pm.appliesTo.slice(), type: pm.type, value: pm.value, minOrder: pm.minOrder, starts: pm.starts, expires: pm.expires, notes: pm.notes };
+    const one = pm.kind === "one";
+    const body = one ? { action: "promoCreate", saveId: pmSaveId(), promo: Object.assign({ code: pm.code.trim().toUpperCase(), random: pm.random, maxUses: pm.maxUses }, terms) }
+      : { action: "promoBatch", saveId: pmSaveId(), batch: Object.assign({ prefix: pm.prefix.trim().toUpperCase(), count: Number(pm.count) }, terms) };
+    PM.saving = true; renderPm();
+    try{
+      const out = await callSheet(body);
+      PM.saving = false;
+      if(out.result !== "success"){ if(isAuthMsg(out.message)) { lock(authText(out.message)); return; } renderPm(); pmStatus("err", out.message || "Could not save."); return; }
+      PM.last = { codes: one ? [out.code] : out.codes, terms: Object.assign({}, terms, { value: Number(terms.value), minOrder: Number(terms.minOrder) || 0 }) };
+      pm = pmBlank(); PM.loaded = false; renderPm(); scrollTo(0, 0); loadPm();
+    }catch(err){ PM.saving = false; renderPm(); pmStatus("err", "No connection. Nothing was saved, try again."); }
+    return;
+  }
+  if(b.dataset.pmupdate || b.dataset.pmtoggle){
+    const code = b.dataset.pmupdate || b.dataset.pmtoggle, p = PM.list.find(x => x.code === code); if(!p) return;
+    const change = b.dataset.pmtoggle ? { active: !p.active } : Object.assign({}, PM.edit || {});
+    if(!Object.keys(change).length){ pmStatus("ok", "Nothing to save."); return; }
+    if(change.active === false && !confirm("Switch off " + code + "? Customers can't use it until it's switched on again.")) return;
+    b.disabled = true;
+    try{
+      const out = await callSheet({ action: "promoUpdate", saveId: pmSaveId(), code, change });
+      if(out.result !== "success"){ if(isAuthMsg(out.message)) { lock(authText(out.message)); return; } pmStatus("err", out.message || "Could not save."); b.disabled = false; return; }
+      PM.edit = null; await loadPm(); pmStatus("ok", out.changed === false ? "No changes." : code + " saved.");
+    }catch(err){ pmStatus("err", "No connection. Try again."); b.disabled = false; }
   }
 });
 
