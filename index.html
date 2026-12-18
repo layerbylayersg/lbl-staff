@@ -5389,6 +5389,9 @@ function plDate(s){ return s ? new Date(s + "T00:00:00").toLocaleDateString("en-
 function plApiOk(){ return !!(SESSION && SESSION.api >= 6); }
 // API 7 (planList with jobs, follow-ups and actions); planList says which version is deployed.
 function plV7(){ return PL.api >= 7; }
+// API 9: admins book a Service Job on a plan for a plan holder who asked on WhatsApp (staffPlanBook).
+// An older script would treat the unknown action as a customer form, so the button waits for 9.
+function plV9(){ return PL.api >= 9; }
 // Follow-ups not logged in the last week.
 function plTodo(p){ return (p.actions || []).filter(a => !a.snoozed); }
 // The plan a job is booked on: a note on the Service report and Handover pages.
@@ -5523,6 +5526,28 @@ function plJobs(p){
   }
   return '<h3 class="sub">Booked on this plan</h3>' + (open ? '<ul class="plhist">' + open + '</ul>' : '<p class="hint">No open jobs booked on this plan.</p>') + link;
 }
+// Book Service Job: the visit details only; customer, printer and SN come from the plan.
+const PL_MODES = [["Drop-off", "Drop-off"], ["Collection", "We collect"], ["Onsite", "On-site"]];
+function plBookForm(p, f){
+  const field = (id, label, val, type, extra) => '<label class="f">' + label + '<input id="' + id + '" type="' + (type || "text") + '" value="' + esc(val) + '" autocomplete="off"' + (extra || "") + '></label>';
+  const away = f.mode !== "Drop-off";
+  return '<div class="plform plbook">' +
+    '<p class="hint" style="margin:0;flex-basis:100%">Books a Service Job on ' + esc(p.id) + ' for ' + esc(p.customer) + ' (' + esc(p.printer) + ', SN ' + esc(p.sn) + '). ' +
+      'The job, Xero quote and alert are made as if the customer booked on My Care Plans, and the customer gets a confirmation email at ' + esc(p.email) + '.</p>' +
+    '<div class="f" style="flex-basis:100%"><span>Service</span><div class="chips" role="radiogroup" aria-label="Service">' +
+      PL_MODES.map(([v, l]) => '<label class="chip"><input type="radio" name="plbmode" data-plbmode="1" value="' + v + '"' + (f.mode === v ? ' checked' : '') + '>' + l + '</label>').join("") + '</div></div>' +
+    (away ? '<label class="f" style="flex-basis:100%">Address<textarea id="plbAddress" rows="2">' + esc(f.address) + '</textarea>' +
+      (p.lastVisit ? '<small>Filled in from ' + esc(p.lastVisit.jobNo) + (p.lastVisit.date ? ' (' + plDate(p.lastVisit.date) + ')' : '') + '. Check it with the customer.</small>' : '<small>No past collection or on-site job for this customer: ask for the address.</small>') + '</label>' : '') +
+    (f.mode === "Collection" ? '<label class="f">Stairs (floors, no lift)<select id="plbStairs">' + [0, 1, 2, 3].map(n => '<option value="' + n + '"' + (Number(f.stairs) === n ? ' selected' : '') + '>' + n + '</option>').join("") + '</select></label>' : '') +
+    (away ? '<label class="plcheck"><input type="checkbox" id="plbRemote"' + (f.remote ? ' checked' : '') + '> Remote area</label>' : '') +
+    (f.mode === "Onsite" ? field("plbPart", "Part to replace", f.part) : '') +
+    '<label class="plcheck" style="flex-basis:100%"><input type="checkbox" id="plbMfms"' + (f.mfms ? ' checked' : '') + '> Service the AMS / CFS too (plan rate)</label>' +
+    (f.mfms ? field("plbMfmsBrand", "MFMS brand", f.mfmsBrand, "text", ' placeholder="Bambu Lab"') + field("plbAms", "MFMS model", f.ams, "text", ' placeholder="AMS 2 Pro"') + field("plbMfmsSn", "MFMS SN", f.mfmsSn) +
+      (p.lastMfms ? '<small style="flex-basis:100%">Filled in from ' + esc(p.lastMfms.jobNo) + '.</small>' : '') : '') +
+    field("plbDate", "Preferred date", f.date, "date", ' min="' + esc(PL.today) + '"') +
+    '<label class="f" style="flex-basis:100%">Note (optional)<input id="plbNote" value="' + esc(f.note) + '" placeholder="e.g. asked on WhatsApp, prefers mornings" autocomplete="off"></label>' +
+    '<button type="button" class="primary mini" data-plbook="1">Book Service Job</button><button type="button" class="mini" data-plformclose="1">Back</button></div>';
+}
 function plEditForm(p, f){
   const sib = PL.list.filter(x => x.ref === p.ref).length;
   const field = (id, label, val, type) => '<label class="f">' + label + '<input id="' + id + '" type="' + (type || "text") + '" value="' + esc(val) + '" autocomplete="off"></label>';
@@ -5560,7 +5585,9 @@ function plDetail(p){
   }
   const edit = PL.admin && plV7() && p.status !== "Cancelled"
     ? (f && f.kind === "edit" ? plEditForm(p, f) : '<div class="jmbtns"><button type="button" class="mini" data-plform="edit">Edit details</button></div>') : "";
-  return '<div class="pldetail"><dl>' + info.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join("") + '</dl>' + edit +
+  const book = PL.admin && plV9() && p.bookable
+    ? (f && f.kind === "book" ? plBookForm(p, f) : '<div class="jmbtns"><button type="button" class="primary mini" data-plform="book">Book Service Job</button></div>') : "";
+  return '<div class="pldetail"><dl>' + info.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join("") + '</dl>' + book + edit +
     (plV7() && p.status !== "Cancelled" && p.status !== "Expired" ? plFollowUp(p) : '') +
     (plV7() ? plJobs(p) : '') +
     '<h3 class="sub">Service Jobs counted on this plan</h3>' + hist + acts + '</div>';
@@ -5576,12 +5603,18 @@ const plPane = document.getElementById("plPane");
 plPane.addEventListener("input", e => {
   if(e.target.id === "plFind"){ PL.find = e.target.value; renderPlList(); }
   if(e.target.id === "plPaidOn" && PL.form) PL.form.paidOn = e.target.value;
-  const ed = { plEdName: "name", plEdPhone: "phone", plEdEmail: "email", plEdSn: "sn" }[e.target.id];
+  const ed = { plEdName: "name", plEdPhone: "phone", plEdEmail: "email", plEdSn: "sn",
+    plbAddress: "address", plbPart: "part", plbMfmsBrand: "mfmsBrand", plbAms: "ams", plbMfmsSn: "mfmsSn", plbDate: "date", plbNote: "note" }[e.target.id];
   if(ed && PL.form) PL.form[ed] = e.target.value;
 });
 plPane.addEventListener("change", e => {
   if(e.target.dataset.plmethod && PL.form) PL.form.method = e.target.value;
   if(e.target.id === "plEdAll" && PL.form) PL.form.all = e.target.checked;
+  if(!PL.form || PL.form.kind !== "book") return;
+  if(e.target.dataset.plbmode){ PL.form.mode = e.target.value; renderPlList(); }
+  if(e.target.id === "plbStairs") PL.form.stairs = Number(e.target.value) || 0;
+  if(e.target.id === "plbRemote") PL.form.remote = e.target.checked;
+  if(e.target.id === "plbMfms"){ PL.form.mfms = e.target.checked; renderPlList(); }
 });
 plPane.addEventListener("click", async e => {
   // The WhatsApp link opens normally; afterwards the row asks to log the follow-up.
@@ -5594,6 +5627,14 @@ plPane.addEventListener("click", async e => {
     const cur = PL.list.find(x => x.id === PL.open) || {};
     PL.form = b.dataset.plform === "edit"
       ? { id: PL.open, kind: "edit", name: cur.customer || "", phone: cur.phone || "", email: cur.email || "", sn: cur.sn || "", all: true }
+      : b.dataset.plform === "book"
+      ? (() => {
+          // Prefilled from this customer's past jobs (planList lastVisit / lastMfms); staff check and edit.
+          const v = cur.lastVisit || {}, m = cur.lastMfms || {};
+          return { id: PL.open, kind: "book", mode: "Drop-off", address: v.address || "", stairs: Number(v.stairs) || 0, remote: !!v.remote, part: "",
+            mfms: false, mfmsBrand: m.brand || "", ams: m.model || "", mfmsSn: m.serial || "", date: "", note: "",
+            submissionId: "staff-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) }; // one per form: a double tap books once
+        })()
       : { id: PL.open, kind: b.dataset.plform, method: "", paidOn: PL.today };
     renderPlList(); return;
   }
@@ -5620,6 +5661,19 @@ plPane.addEventListener("click", async e => {
   } else if(b.dataset.plunlink){
     const why = prompt("Take " + b.dataset.plunlink + " off " + p.id + "? Say why (kept with the record)."); if(!why || !why.trim()) return;
     body = { action: "planUnlinkJob", planId: p.id, jobNo: b.dataset.plunlink, reason: why.trim() };
+  } else if(b.dataset.plbook){
+    const f = PL.form; if(!f || f.kind !== "book") return;
+    const away = f.mode !== "Drop-off";
+    if(away && !f.address.trim()){ plStatus("err", "Enter the address."); return; }
+    if(f.mode === "Onsite" && !f.part.trim()){ plStatus("err", "Say which part needs replacing."); return; }
+    if(f.mfms && !f.ams.trim()){ plStatus("err", "Enter the AMS / CFS model, or untick it."); return; }
+    const mode = (PL_MODES.find(m => m[0] === f.mode) || [])[1] || f.mode;
+    if(!confirm("Book a Service Job on " + p.id + " for " + p.customer + " (" + p.printer + ")?\n\n" + mode + (away ? ": " + f.address.trim() : "") +
+      (f.date ? "\nPreferred date: " + plDate(f.date) : "") + "\n\nThe customer gets a confirmation email.")) return;
+    body = { action: "staffPlanBook", planId: p.id, serviceMode: f.mode, transportAddress: away ? f.address.trim() : "",
+      stairFloors: f.mode === "Collection" ? f.stairs : 0, remoteArea: away && f.remote, onsitePart: f.mode === "Onsite" ? f.part.trim() : "",
+      includeMfms: f.mfms, mfmsBrand: f.mfms ? f.mfmsBrand.trim() : "", ams: f.mfms ? f.ams.trim() : "", mfmsSerialNo: f.mfms ? f.mfmsSn.trim() : "",
+      preferredDate: f.date, note: f.note.trim(), submissionId: f.submissionId };
   } else if(b.dataset.pledsave){
     const f = PL.form; if(!f) return;
     body = { action: "planEditDetails", planId: p.id, name: f.name, phone: f.phone, email: f.email, sn: f.sn, applyToSignup: !!f.all };
@@ -5637,7 +5691,10 @@ plPane.addEventListener("click", async e => {
     if(out.result !== "success"){ if(isAuthMsg(out.message)) lock(authText(out.message)); else plStatus("err", out.message); return; }
     PL.form = null; PL.sent = null;
     await loadPlans();
-    plStatus("ok", out.message || (done + (body.action !== "planMarkPaid" ? "" : out.emailed ? " Confirmation emailed to the customer." : " The confirmation email did NOT go out: tell the customer.")));
+    if(body.action === "staffPlanBook") done = "Booked " + (out.jobNo || "the Service Job") + " on " + p.id + "." +
+      (out.emailed ? " Confirmation emailed to the customer." : " The confirmation email did NOT go out: tell the customer.");
+    const mailNote = body.action === "planMarkPaid" ? (out.emailed ? " Confirmation emailed to the customer." : " The confirmation email did NOT go out: tell the customer.") : "";
+    plStatus("ok", out.message || (done + mailNote));
     refreshJobsQuietly(); // plan notes on the jobs
   }catch(err){ plStatus("err", "No connection? Try again."); }
   finally{ b.disabled = false; }
