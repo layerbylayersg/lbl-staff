@@ -710,6 +710,11 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
   .pmcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em}
   .pmpreview{margin:0 0 12px;font-weight:600;color:var(--green-ink)} .pmpreview:empty{display:none}
+  .pmrow{display:flex;flex-wrap:wrap;align-items:center} .pmrow > .rsrowbtn{flex:1;min-width:0} .pmrow > .rspanel{flex-basis:100%}
+  .pmpick{flex:none;display:flex;align-items:center;justify-content:center;width:40px;min-height:44px;cursor:pointer} .pmpick input,.pmall input{width:20px;height:20px;margin:0;accent-color:var(--green-600)}
+  .pmall{display:flex;align-items:center;gap:10px;margin:0 0 4px;padding:6px 10px;font-size:.92rem;color:var(--muted);cursor:pointer}
+  .pmbulk{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);box-shadow:0 6px 20px rgba(0,0,0,.14)}
+  .pmbulk b{margin-right:auto;white-space:nowrap} .pmbulk .pmx{width:38px;padding:0} .pmbulk .mini{height:38px} .pmbulk .pmdel{color:var(--red-ink);border-color:var(--red-ink)} .pmbulk .pmdel:hover{background:var(--red-wash)}
   .pmcodes{width:100%;box-sizing:border-box;min-height:160px;margin:4px 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface);color:var(--ink)}
   .pmuses{margin:8px 0;font-size:13.5px;color:var(--ink-2)} .pmuses summary{cursor:pointer;color:var(--green-ink)} .pmuses ul{margin:6px 0 0;padding-left:18px}
   #plView{display:none}
@@ -5424,14 +5429,17 @@ bbPane.addEventListener("click", async e => {
 
 /* ---------- Promo codes (Apps Script API 10: promoList, promoCreate, promoBatch, promoUpdate; Promos.gs) ----------
    Admins make and manage promo codes for Servicing, Repairs and 3D Printing. Codes live in the Discounts tab of
-   LBL_PrintingOps (the list /print checkout reads); uses are its Redemptions rows. Codes are switched off, never deleted. */
+   LBL_PrintingOps (the list /print checkout reads); uses are its Redemptions rows.
+   API 11 (promoBulk): tick several codes to switch them off or on, or delete them, as one action and one Telegram message.
+   Delete only removes codes that were never used; used ones stay, so their uses still point at a real code. */
 const PM_SERVICES = ["Servicing", "Repairs", "3D Printing"];
 const PM_FILTERS = [["Active", "Active"], ["Scheduled", "Scheduled"], ["Used up", "Used up"], ["Expired", "Expired"], ["Off", "Off"], ["all", "All"]];
 const PM_CODE_RE = /^[A-Z0-9-]{3,20}$/;
 function pmBlank(){ return { kind: "one", code: "", random: false, prefix: "", count: "20", appliesTo: ["Servicing", "Repairs"], type: "Percent", value: "", minOrder: "", starts: "", expires: "", maxUses: "", notes: "" }; }
-let PM = { list: [], uses: [], loaded: false, loading: false, msg: "", view: "codes", filter: "Active", find: "", open: "", edit: null, saving: false, last: null, today: "" };
+let PM = { list: [], uses: [], loaded: false, loading: false, msg: "", view: "codes", filter: "Active", find: "", open: "", edit: null, saving: false, last: null, today: "", sel: new Set(), bulking: false };
 let pm = pmBlank();
 const pmApiOk = () => !!(SESSION && SESSION.api >= 10);
+const pmBulkOk = () => !!(SESSION && SESSION.api >= 11);
 function pmStatus(kind, msg){ const el = document.getElementById("pmStatus"); if(el){ el.className = "hostatus " + kind; el.textContent = msg; } }
 const pmOff = t => t.type === "Percent" ? Number(t.value) + "% off" : "$" + money(t.value) + " off";
 const pmList = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : (a[0] || "");
@@ -5446,7 +5454,8 @@ async function loadPm(){
   try{
     const out = await callSheet({ action: "promoList" });
     if(out.result !== "success"){ if(isAuthMsg(out.message)) lock(authText(out.message)); else { PM.msg = out.message || "Could not load the promo codes."; renderPm(); } return; }
-    PM.list = out.promos || []; PM.uses = out.uses || []; PM.today = out.today || ""; PM.loaded = true; PM.msg = ""; renderPm();
+    PM.list = out.promos || []; PM.uses = out.uses || []; PM.today = out.today || ""; PM.loaded = true; PM.msg = "";
+    PM.sel = new Set([...PM.sel].filter(c => PM.list.some(p => p.code === c))); renderPm();
   }catch(e){ PM.msg = "Could not load the promo codes. Check the connection and try again."; renderPm(); }
   finally{ PM.loading = false; }
 }
@@ -5511,23 +5520,45 @@ function pmDoneHtml(){
       (many ? '<button type="button" data-pmcsv="1">Download CSV</button>' : '') + '<button type="button" data-pmnew="1">Make another</button></div>' +
     '<p class="hostatus" id="pmStatus" role="status"></p></div>';
 }
+const pmInFilter = (p, f) => f === "all" || p.status === f;
+/** The codes the filter chip and search show. */
+function pmShown(){
+  const words = PM.find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return PM.list.filter(p => pmInFilter(p, PM.filter))
+    .filter(p => words.every(w => [p.code, p.notes, p.createdBy, (p.appliesTo || []).join(" ")].join(" ").toLowerCase().includes(w)));
+}
+/** Ticked codes that are on screen: a bulk action never touches a code the admin can't see. */
+const pmPicked = () => pmShown().filter(p => PM.sel.has(p.code));
+function pmBulkHtml(){
+  const picked = pmPicked(); if(!picked.length) return "";
+  const n = picked.length, on = picked.filter(p => p.active).length;
+  return '<div class="pmbulk" role="region" aria-label="Selected codes">' +
+    '<button type="button" class="mini pmx" data-pmclear="1" aria-label="Clear selection" title="Clear selection"' + (PM.bulking ? " disabled" : "") + '>✕</button><b>' + n + ' selected</b>' +
+    (on ? '<button type="button" class="mini" data-pmbulk="off"' + (PM.bulking ? " disabled" : "") + '>Switch off' + (on < n ? " (" + on + ")" : "") + '</button>' : '') +
+    (on < n ? '<button type="button" class="mini" data-pmbulk="on"' + (PM.bulking ? " disabled" : "") + '>Switch on' + (on ? " (" + (n - on) + ")" : "") + '</button>' : '') +
+    '<button type="button" class="mini pmdel" data-pmbulk="delete"' + (PM.bulking ? " disabled" : "") + '>Delete</button></div>';
+}
 function pmCodesHtml(){
   if(!PM.loaded) return '<div class="stage"><p class="hint">' + esc(PM.msg || "Loading promo codes…") + '</p><p class="hostatus" id="pmStatus" role="status"></p></div>';
   const words = PM.find.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const inFilter = (p, f) => f === "all" || p.status === f;
-  const list = PM.list.filter(p => inFilter(p, PM.filter))
-    .filter(p => words.every(w => [p.code, p.notes, p.createdBy, (p.appliesTo || []).join(" ")].join(" ").toLowerCase().includes(w)));
+  const inFilter = pmInFilter, bulk = pmBulkOk();
+  const list = pmShown();
+  const allOn = list.length > 0 && list.every(p => PM.sel.has(p.code));
   const chip = ([f, t]) => '<button type="button" class="prchip" data-pmfilter="' + f + '" aria-pressed="' + (PM.filter === f) + '">' + t + ' <small>' + PM.list.filter(p => inFilter(p, f)).length + '</small></button>';
   const tag = s => '<span class="tag ' + (s === "Active" ? "ok" : s === "Scheduled" ? "warn" : "off") + '">' + esc(s) + '</span>';
   const row = p => { const open = PM.open === p.code;
-    return '<li class="rsrow' + (open ? " open" : "") + '"><button type="button" class="rsrowbtn" data-pmopen="' + esc(p.code) + '" aria-expanded="' + open + '">' +
+    return '<li class="rsrow' + (bulk ? " pmrow" : "") + (open ? " open" : "") + '">' +
+      (bulk ? '<label class="pmpick"><input type="checkbox" data-pmpick="' + esc(p.code) + '"' + (PM.sel.has(p.code) ? " checked" : "") + ' aria-label="Select ' + esc(p.code) + '"></label>' : '') +
+      '<button type="button" class="rsrowbtn" data-pmopen="' + esc(p.code) + '" aria-expanded="' + open + '">' +
       '<span class="rsn"><span class="pmcode">' + esc(p.code) + '</span><small>' + esc(pmTerms(p)) + '</small><span class="rsm">' +
         p.used + (p.maxUses ? " of " + p.maxUses : "") + ' used' + (p.lastUsed ? ' · last ' + esc(pmDate(p.lastUsed)) : '') + (p.notes ? ' · ' + esc(p.notes) : '') + '</span></span>' +
       tag(p.status) + '<span class="rschev" aria-hidden="true">›</span></button>' + (open ? pmPanel(p) : '') + '</li>'; };
   return '<div class="stage"><h2>Promo codes</h2>' +
     '<div class="prchips" style="margin-bottom:10px">' + PM_FILTERS.map(chip).join("") + '</div>' +
     '<label class="f rssearch">Search<input type="search" data-pmfind="1" value="' + esc(PM.find) + '" placeholder="Code, note or service" aria-label="Search promo codes"></label>' +
-    (list.length ? '<ul class="rslist">' + list.map(row).join("") + '</ul>' : '<p class="rsempty">No ' + (PM.filter === "all" ? "" : PM.filter.toLowerCase() + " ") + 'codes' + (words.length ? ' match' : '') + '.</p>') +
+    (list.length ? (bulk ? '<label class="pmall"><input type="checkbox" data-pmall="1"' + (allOn ? " checked" : "") + '> Select all ' + list.length + ' shown</label>' : '') +
+        '<ul class="rslist">' + list.map(row).join("") + '</ul>' : '<p class="rsempty">No ' + (PM.filter === "all" ? "" : PM.filter.toLowerCase() + " ") + 'codes' + (words.length ? ' match' : '') + '.</p>') +
+    (bulk ? pmBulkHtml() : '') +
     '<p class="hostatus" id="pmStatus" role="status"></p></div>';
 }
 function pmPanel(p){
@@ -5581,6 +5612,8 @@ pmPane.addEventListener("change", e => {
   if(t.dataset.pmr){ pm[t.dataset.pmr] = t.value; renderPm(); return; }
   if(t.dataset.pmsvc){ const s = t.dataset.pmsvc; pm.appliesTo = t.checked ? PM_SERVICES.filter(x => x === s || pm.appliesTo.includes(x)) : pm.appliesTo.filter(x => x !== s); pmRefreshForm(); return; }
   if(t.dataset.pmcheck === "random"){ pm.random = t.checked; renderPm(); return; }
+  if(t.dataset.pmpick){ if(t.checked) PM.sel.add(t.dataset.pmpick); else PM.sel.delete(t.dataset.pmpick); renderPm(); return; }
+  if(t.dataset.pmall){ pmShown().forEach(p => t.checked ? PM.sel.add(p.code) : PM.sel.delete(p.code)); renderPm(); return; }
 });
 pmPane.addEventListener("click", async e => {
   const b = e.target.closest("button"); if(!b) return;
@@ -5610,6 +5643,31 @@ pmPane.addEventListener("click", async e => {
       PM.last = { codes: one ? [out.code] : out.codes, terms: Object.assign({}, terms, { value: Number(terms.value), minOrder: Number(terms.minOrder) || 0 }) };
       pm = pmBlank(); PM.loaded = false; renderPm(); scrollTo(0, 0); loadPm();
     }catch(err){ PM.saving = false; renderPm(); pmStatus("err", "No connection. Nothing was saved, try again."); }
+    return;
+  }
+  if(b.dataset.pmclear){ PM.sel.clear(); renderPm(); return; }
+  if(b.dataset.pmbulk){
+    const op = b.dataset.pmbulk, picked = pmPicked(); if(!picked.length || PM.bulking) return;
+    const n = picked.length, used = picked.filter(p => p.used > 0), free = picked.filter(p => !(p.used > 0));
+    const name = list => list.length === 1 ? list[0].code : list.length + " codes";
+    const few = list => list.slice(0, 5).map(p => p.code).join(", ") + (list.length > 5 ? "…" : "");
+    if(op === "delete" && !free.length){ alert((n === 1 ? picked[0].code + " has" : "All " + n + " have") + " been used, so " + (n === 1 ? "it stays" : "they stay") + " on the list. Switch " + (n === 1 ? "it" : "them") + " off instead."); return; }
+    const sure = op === "delete"
+      ? "Delete " + name(free) + "? This can't be undone." + (used.length ? "\n\n" + used.length + " already used will stay on the list (switch them off instead): " + few(used) : "")
+      : op === "off" ? "Switch off " + name(picked) + "? Customers can't use " + (n === 1 ? "it" : "them") + " until switched on again."
+      : "Switch on " + name(picked) + "? Customers can use " + (n === 1 ? "it" : "them") + " straight away.";
+    if(!confirm(sure)) return;
+    PM.bulking = true; renderPm();
+    try{
+      const out = await callSheet({ action: "promoBulk", saveId: pmSaveId(), op, codes: picked.map(p => p.code) });
+      PM.bulking = false;
+      if(out.result !== "success"){ if(isAuthMsg(out.message)) { lock(authText(out.message)); return; } renderPm(); pmStatus("err", out.message || "Could not save."); return; }
+      const d = out.done || [], k = out.kept || [];
+      const verb = op === "delete" ? "deleted" : op === "on" ? "switched on" : "switched off";
+      PM.sel.clear(); PM.open = ""; PM.edit = null; await loadPm();
+      pmStatus("ok", (d.length ? d.length + " code" + (d.length === 1 ? "" : "s") + " " + verb + "." : "Nothing to change.") +
+        (k.length ? " Kept " + k.length + " already used: " + k.slice(0, 5).join(", ") + (k.length > 5 ? "…" : "") + "." : ""));
+    }catch(err){ PM.bulking = false; renderPm(); pmStatus("err", "No connection. Nothing was changed, try again."); }
     return;
   }
   if(b.dataset.pmupdate || b.dataset.pmtoggle){
