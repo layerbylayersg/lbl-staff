@@ -327,7 +327,7 @@
   .reqlist{list-style:none;margin:0;padding:0;display:grid;gap:8px} .reqlist li{border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px} .reqlist li.open{background:var(--surface)} .reqhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;padding:8px 0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer} .reqhead > div{min-width:0} .reqlist small{display:block;color:var(--ink-2)} .reqlist .reqissue{margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} .reqtags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0} .reqtag{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--green-tint);color:var(--ink)} .reqtag.warn{background:var(--amber-wash)} .reqtag.bad{background:#FBE9E7;color:var(--red-ink)} .reqtag.ok{background:var(--green-tint);color:#3E6B1F} .reqdetail{display:grid;gap:6px;padding:6px 0 10px;border-top:1px dashed var(--line)} .reqrow{display:grid;grid-template-columns:110px 1fr;gap:8px;font-size:14px} .reqrow span{color:var(--ink-2)} .reqrow b{font-weight:500;overflow-wrap:anywhere} .reqact{display:flex;justify-content:flex-end} .reqact button{min-height:44px} .reqalert{margin-top:10px}
   .prcheckall{height:36px;border-radius:10px;margin-left:auto} .prseo{display:flex;align-items:center;gap:8px;height:auto} .prcheckall + .prsaveall{margin-left:0}
   .prsaveall{margin-left:auto;height:36px;border-radius:10px} .prsaveall[hidden]{display:none}
-  .prhead,.prow{display:grid;grid-template-columns:minmax(0,2fr) 76px 170px 190px minmax(0,1.3fr) 92px;gap:10px;align-items:center}
+  .prhead,.prow{display:grid;grid-template-columns:minmax(0,1.6fr) 72px 390px minmax(0,1.2fr) 84px;gap:10px;align-items:center}
   .prhead{padding:8px 10px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
   .prow{padding:10px;border-bottom:1px solid var(--line)} .prow.changed{background:var(--amber-wash)}
   .prow > div:not(.pk) > span:first-child:not(.stepper):not(.pmv){display:none}
@@ -365,6 +365,15 @@
   .pmv b{display:block;font-size:15px} .pmv small{font-size:12px;color:var(--ink-2)} .muted{color:var(--muted)}
   .pk{font-size:12.5px;line-height:1.6;color:var(--ink-2)} .pk .pwarn{display:block;color:var(--red-ink);font-weight:600} .pk .linkbtn{font-size:12.5px}
   .pa{display:flex;flex-direction:column;align-items:stretch;gap:4px} .pa .mini{height:36px;border-radius:10px} .pa .mini:disabled{visibility:hidden} /* Save shows only on changed rows */
+  .pn{display:flex;gap:10px;align-items:center} .pn > div{min-width:0} .pn .pgth{width:52px;height:52px;flex:none;border-radius:10px;object-fit:cover;background:var(--surface-2);border:1px solid var(--line)}
+  .ppm{display:grid;grid-template-columns:62px 104px 78px minmax(0,1fr);gap:6px 8px;align-items:center}
+  .ppm .colh{font-size:11px;color:var(--muted);margin-bottom:-2px} .ppm .chn{font-size:12.5px;font-weight:600;color:var(--ink-2);line-height:1.2} .ppm .chn small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+  .pgbx{display:flex;align-items:center;height:38px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--surface)} .pgbx:focus-within{border-color:var(--green-600);box-shadow:0 0 0 2px var(--green-tint)}
+  .pgbx i{font-style:normal;color:var(--muted);font-size:13px;padding-left:8px} .pgbx.pct i{padding:0 8px 0 0}
+  .ppm .pgbx input{border:0;outline:0;height:100%;width:100%;min-width:0;padding:0 6px;font:inherit;font-size:15px;font-weight:600;background:transparent;color:var(--ink);text-align:left} .ppm .pgbx.pct input{text-align:right}
+  .pgbx.good{background:var(--green-wash);border-color:#B5D693} .pgbx.ok{background:var(--amber-wash);border-color:#E6C77A} .pgbx.bad{background:var(--red-wash);border-color:#E3A29C}
+  .pkp{font-size:12.5px;color:var(--ink-2);line-height:1.25} .pkp b{font-size:14px;color:var(--ink)} .pkp.good b{color:var(--green-ink)} .pkp.ok b{color:var(--amber-ink)} .pkp.bad b{color:var(--red-ink)} .pkp small{display:block;font-size:11px;color:var(--red-ink);font-weight:600}
+  .psug{display:grid;grid-template-columns:auto auto auto;justify-content:start;gap:2px 8px;align-items:center;margin:2px 0 4px} .psug b{color:var(--green-ink)} .psug .linkbtn.on{text-decoration:none;color:var(--muted);cursor:default;font-weight:400}
   .pa small{font-size:12px;text-align:center} .pa small.ok{color:var(--green-ink)} .pa small.err{color:var(--red-ink)} .pa small.busy{color:var(--muted)}
   @media (max-width:899px){
     .prhead{display:none}
@@ -6115,36 +6124,67 @@ function rsPrMarginHtml(s){
 const SEO_SHEET = "LBL_Operations Stock tab";
 const askSeoUrl = items => "https://claude.ai/new?q=" + encodeURIComponent("Seo, check market prices now for these Layer By Layer stock items (" + SEO_SHEET + "), as a set where they are the same product in different colours. Write only Market Typical (K), Recommended (L) and Market Checked (M); do not change Sell Price or Direct Price. Items: " + items.map(x => x.name + " (" + x.code + ")").join("; "));
 const askSeoLink = (items, label) => '<a class="linkbtn" href="' + esc(askSeoUrl(items)) + '" target="_blank" rel="noopener">' + label + '</a>';
+// Recommended prices: Shopee from the market rule (rsPrSuggest); Direct = Shopee less the Shopee fee, never under the Direct floor.
+function rsPrRecs(s){
+  const g = rsPrSuggest(s), fee = rsShopeeFee() / 100;
+  const dir = g.price ? Math.max(g.dirFloor ? rsUp90(g.dirFloor) : 0, rsDown90(g.price * (1 - fee))) : 0;
+  return { g, shp: g.price, dir };
+}
+// One channel's numbers. ch "s" = Shopee (s.sell, fee taken first), "d" = Direct (s.direct, blank = same as Shopee).
+function rsPrCh(s, ch){
+  const sp = Number(rsPrVal(s)) || 0, p = ch === "s" ? sp : (Number(rsDirVal(s)) || sp), c = Number(s.avg) || 0, fee = ch === "s" ? rsShopeeFee() / 100 : 0;
+  const keep = p * (1 - fee) - c, m = p ? keep / p : 0, mn = rsMinMargin() / 100, floor = c ? c / (1 - fee) / (1 - mn) : 0;
+  return { p, c, keep, m, floor, cls: !p || !c ? "" : m >= RS.target ? "good" : m >= mn ? "ok" : "bad" };
+}
+const rsPrPct = (s, ch) => { const x = rsPrCh(s, ch); return x.p && x.c ? String(Math.round(x.m * 100)) : ""; };
+function rsPrKeepHtml(s, ch){
+  const x = rsPrCh(s, ch);
+  if(!x.p) return "no price";
+  if(!x.c) return '<span class="muted">no cost yet</span>';
+  return 'keep <b>' + rsSigned(x.keep) + '</b>' + (x.keep < 0 ? '<small>⛔ loses money</small>' : x.p < x.floor - 0.005 ? '<small>⚠ under ' + rsMinMargin() + '% min ($' + money(x.floor) + ')</small>' : '');
+}
+function rsPrLineHtml(s, ch){
+  const x = rsPrCh(s, ch), nm = ch === "s" ? "Shopee" : "Direct", code = esc(s.code);
+  const price = ch === "s" ? '<input inputmode="decimal" data-prprice="' + code + '" value="' + esc(rsPrVal(s)) + '" placeholder="–" aria-label="Shopee price for ' + esc(s.name) + '">'
+    : '<input inputmode="decimal" data-prdir="' + code + '" value="' + esc(rsDirVal(s)) + '" placeholder="' + esc(rsPrVal(s) || "–") + '" aria-label="Direct (Carousell / website) price for ' + esc(s.name) + ', blank = same as Shopee">';
+  return '<span class="chn">' + nm + '<small>' + (ch === "s" ? '−' + rsShopeeFee() + '% fees' : 'Carousell / web') + '</small></span>' +
+    '<span class="pgbx"><i>$</i>' + price + '</span>' +
+    '<span class="pgbx pct ' + x.cls + '" data-prmbox="' + ch + '"><input inputmode="decimal" data-prmarg="' + code + '" data-ch="' + ch + '" value="' + rsPrPct(s, ch) + '" placeholder="–"' + (x.c ? '' : ' disabled title="Add a cost first"') + ' aria-label="' + nm + ' margin % for ' + esc(s.name) + '"><i>%</i></span>' +
+    '<span class="pkp ' + x.cls + '" data-prkeep="' + ch + '">' + rsPrKeepHtml(s, ch) + '</span>';
+}
 function rsPrMktHtml(s){
-  const m = rsPrMkt[s.code];
-  const g = rsPrSuggest(s), d = m && m.data;
-  return (g.src ? '<small class="muted">' + esc(g.src) + '</small><br>' : '') +
-    (g.price ? '<button type="button" class="linkbtn" data-pruse="' + esc(s.code) + '" data-v="' + g.price + '">Use $' + money(g.price) + '</button> <small class="muted">suggested</small><br>' : '') +
+  const m = rsPrMkt[s.code], d = m && m.data, r = rsPrRecs(s), g = r.g, cur = { s: Number(rsPrVal(s)) || 0, d: Number(rsDirVal(s)) || Number(rsPrVal(s)) || 0 };
+  const use = (ch, v) => { const on = Math.abs(cur[ch] - v) < 0.005; return '<span>' + (ch === "s" ? "Shopee" : "Direct") + '</span><b>$' + money(v) + '</b><button type="button" class="linkbtn' + (on ? ' on' : '') + '" ' + (ch === "s" ? 'data-pruse' : 'data-prusedir') + '="' + esc(s.code) + '" data-v="' + v + '"' + (on ? ' disabled' : '') + '>' + (on ? '✓ using' : 'Use') + '</button>'; };
+  return (g.src ? '<small class="muted">' + esc(g.src) + '</small>' : '') +
+    (r.shp ? '<div class="psug">' + (rsHas("direct") && r.dir ? use("d", r.dir) : '') + use("s", r.shp) + '</div>' : '') +
     (g.belowFloor ? '<small class="pwarn">⛔ Market ~$' + money(g.bench) + ' is below your floor $' + money(g.floor) + '. Bundle it, or sell direct only</small>' : '') +
-    (g.direct && g.direct < g.price ? (rsHas("direct") ? '<button type="button" class="linkbtn" data-prusedir="' + esc(s.code) + '" data-v="' + g.direct + '">Use $' + money(g.direct) + '</button> <small class="muted">for Carousell / website</small><br>'
-      : '<small>Direct (Carousell / website) could be $' + money(g.direct) + '</small><br>') : '') +
     askSeoLink([s], '🔎 Ask Seo to check' + (d || s.mktChecked ? ' again' : ''));
 }
 function rsPrRowHtml(s){
-  const changed = rsPrChanged(s.code), msg = rsPrMsg[s.code];
+  const changed = rsPrChanged(s.code), msg = rsPrMsg[s.code], ph = rsPhotoOf(s);
   return '<div class="prow' + (changed ? ' changed' : '') + '" data-prrow="' + esc(s.code) + '">' +
-    '<div class="pn">' + esc(s.name) + '<small>' + esc(s.code) + ' · ' + rsQty(s) + ' in stock' + (s.location ? ' · Box ' + esc(s.location) : '') + '</small></div>' +
+    '<div class="pn">' + (ph ? '<img class="pgth" src="' + ph + '" alt="" loading="lazy" decoding="async">' : '<i class="pgth" aria-hidden="true"></i>') +
+      '<div>' + esc(s.name) + '<small>' + esc(s.code) + ' · ' + rsQty(s) + ' in stock' + (s.location ? ' · Box ' + esc(s.location) : '') + '</small></div></div>' +
     '<div class="pc"><span>Cost</span><b>' + (Number(s.avg) ? '$' + money(s.avg) : '–') + '</b></div>' +
-    '<div class="pp"><span>Price (SGD)</span><span class="stepper"><button type="button" class="mini" data-prstep="-1" data-code="' + esc(s.code) + '" aria-label="Lower by $1">−</button>' +
-      '<input type="number" inputmode="decimal" step="any" min="0" data-prprice="' + esc(s.code) + '" value="' + esc(rsPrVal(s)) + '" aria-label="Price for ' + esc(s.name) + '">' +
-      '<button type="button" class="mini" data-prstep="1" data-code="' + esc(s.code) + '" aria-label="Raise by $1">+</button></span>' +
-      (rsHas("direct") ? '<label class="pdir">Carousell / web $<input type="number" inputmode="decimal" step="any" min="0" data-prdir="' + esc(s.code) + '" value="' + esc(rsDirVal(s)) + '" placeholder="same" aria-label="Carousell and website price for ' + esc(s.name) + ' (blank = same as Shopee)"></label>' : '') + '</div>' +
-    '<div class="pm"><span>Margin</span><span class="pmv">' + rsPrMarginHtml(s) + '</span></div>' +
+    '<div class="pp"><span>Price &amp; margin (SGD)</span><div class="ppm"><span></span><span class="colh">Price</span><span class="colh">Margin</span><span class="colh">You keep / sale</span>' +
+      (rsHas("direct") ? rsPrLineHtml(s, "d") : '') + rsPrLineHtml(s, "s") + '</div></div>' +
     '<div class="pk">' + rsPrMktHtml(s) + '</div>' +
     '<div class="pa"><button type="button" class="primary mini" data-prsave="' + esc(s.code) + '"' + (changed ? '' : ' disabled') + '>Save</button>' +
       (msg ? '<small class="' + msg.kind + '">' + esc(msg.text) + '</small>' : '') + '</div></div>';
 }
-// Redraw one Pricing row (margin and Save as the price is typed) without touching the box being typed in.
+// Redraw one Pricing row (margins, keep, suggestions, Save) without touching the box being typed in.
 function rsPrRow(code){
   const s = stockOf(code), row = rsPane.querySelector('[data-prrow="' + CSS.escape(code) + '"]'); if(!s || !row) return;
-  const box = row.querySelector("[data-prprice]"); if(box && document.activeElement !== box) box.value = rsPrVal(s);
-  const dbox = row.querySelector("[data-prdir]"); if(dbox && document.activeElement !== dbox) dbox.value = rsDirVal(s);
-  row.querySelector(".pmv").innerHTML = rsPrMarginHtml(s);
+  const set = (sel, v) => { const b = row.querySelector(sel); if(b && document.activeElement !== b) b.value = v; };
+  set("[data-prprice]", rsPrVal(s)); set("[data-prdir]", rsDirVal(s));
+  const db = row.querySelector("[data-prdir]"); if(db) db.placeholder = rsPrVal(s) || "–";
+  ["d", "s"].forEach(ch => {
+    const x = rsPrCh(s, ch), mb = row.querySelector('[data-prmbox="' + ch + '"]'), kp = row.querySelector('[data-prkeep="' + ch + '"]');
+    set('[data-prmarg][data-ch="' + ch + '"]', rsPrPct(s, ch));
+    if(mb) mb.className = "pgbx pct " + x.cls;
+    if(kp){ kp.className = "pkp " + x.cls; kp.innerHTML = rsPrKeepHtml(s, ch); }
+  });
+  const k = row.querySelector(".pk"); if(k) k.innerHTML = rsPrMktHtml(s);
   row.classList.toggle("changed", rsPrChanged(code));
   row.querySelector("[data-prsave]").disabled = !rsPrChanged(code);
   const old = row.querySelector(".pa small"); if(old && !rsPrMsg[code]) old.remove();
@@ -6852,7 +6892,7 @@ function renderRs(){
     '<div class="prchips">' + prChip("all", "All") + prChip("noprice", "No price yet") + prChip("low", "Below " + Math.round(RS.target * 100) + "% margin") + prChip("nocost", "No cost yet") +
       '<span class="prcheckall prseo">' + askSeoLink(prList.slice(0, 20), '🔎 Ask Seo for these ' + Math.min(prList.length, 20)) + '</span>' +
       '<button type="button" class="primary mini prsaveall" data-prsaveall="1"' + (prChanges ? '' : ' hidden') + '>Save ' + prChanges + ' change' + (prChanges === 1 ? '' : 's') + '</button></div>' +
-    '<div class="prhead" aria-hidden="true"><span>Item</span><span>Cost</span><span>Price (SGD)</span><span>Margin · you keep per sale</span><span>Market / suggested</span><span></span></div>' +
+    '<div class="prhead" aria-hidden="true"><span>Item</span><span>Cost</span><span>Price &amp; margin (SGD)</span><span>Market / suggested</span><span></span></div>' +
     (prList.length ? '<div class="prlist">' + prRows + '</div>' : '<p class="rsempty">Nothing here. <button type="button" class="mini" data-prfilter="all">Show all</button></p>')) +
     '</div>';
   const folders = rsCats().map(([g, label]) => {
@@ -7053,6 +7093,8 @@ rsPane.addEventListener("input", e => {
   else if(t.id === "rsSell"){ rsOut.sell = t.value; rsOut.sellCode = rsOut.code; rsSellRefresh(); }
   else if(t.dataset.prprice !== undefined){ rsPrice[t.dataset.prprice] = t.value; delete rsPrMsg[t.dataset.prprice]; rsPrRow(t.dataset.prprice); }
   else if(t.dataset.prdir !== undefined){ rsDirPrice[t.dataset.prdir] = t.value; delete rsPrMsg[t.dataset.prdir]; rsPrRow(t.dataset.prdir); }
+  else if(t.dataset.prmarg !== undefined){ const code = t.dataset.prmarg, s = stockOf(code), ch = t.dataset.ch, c = Number(s && s.avg) || 0, m = parseFloat(t.value) / 100, k = (ch === "s" ? 1 - rsShopeeFee() / 100 : 1) - m;
+    if(s && c && m >= 0 && k > 0){ const p = String(Math.round(c / k * 100) / 100); if(ch === "s") rsPrice[code] = p; else rsDirPrice[code] = p; delete rsPrMsg[code]; rsPrRow(code); } }
   else if(t.dataset.prfind){ rsPrFind = t.value; rsRenderKeep(); }
   else if(t.dataset.prmin){ const v = Number(t.value); if(v >= 0 && v < 80){ try{ localStorage.setItem(RS_MIN_KEY, String(v)); }catch(e){} rsPane.querySelectorAll("[data-prrow]").forEach(r => { rsPrRow(r.dataset.prrow); const s = stockOf(r.dataset.prrow), k = r.querySelector(".pk"); if(s && k) k.innerHTML = rsPrMktHtml(s); }); } }
   else if(t.dataset.prfee){ const v = Number(t.value); if(v > 0 && v < 60){ try{ localStorage.setItem(RS_FEE_KEY, String(v)); }catch(e){} rsPane.querySelectorAll("[data-prrow]").forEach(r => { rsPrRow(r.dataset.prrow); const s = stockOf(r.dataset.prrow), k = r.querySelector(".pk"); if(s && k) k.innerHTML = rsPrMktHtml(s); }); } }
