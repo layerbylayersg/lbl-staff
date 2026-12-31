@@ -493,6 +493,25 @@
   .prthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px} .prth{position:relative} .prth img{width:72px;height:72px;object-fit:cover;border-radius:10px;display:block}
   .prth button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#222;color:#fff;font-size:15px;line-height:1;padding:0;min-height:0}
   .prdbtns{display:flex;flex-direction:column;gap:8px;margin-top:14px} .prdbtns button{min-height:44px}
+  /* Filament Library */
+  .flview{margin-bottom:12px} .flstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .flstat{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:62px;width:auto;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .flstat b{font-size:20px;line-height:1.2} .flstat span{font-size:13px;color:var(--muted)} .flstat:hover{border-color:var(--line-strong)} .flstat[aria-pressed="true"]{border-color:var(--green-700);background:var(--green-wash)} .flstat.Low b{color:var(--amber-ink)} .flstat.Empty b{color:var(--red-ink)}
+  .fltools{display:flex;gap:8px;margin-bottom:10px} .fltools input{flex:1 1 auto;min-width:0;width:auto;font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);padding:0 12px} .fltools button{flex:none;width:auto;min-height:44px}
+  .flchips{display:flex;flex-wrap:wrap;gap:6px} .flchips button{width:auto;min-height:40px;padding:0 15px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer} .flchips button[aria-pressed="true"]{background:var(--green-700);border-color:var(--green-700);color:#fff}
+  .flh{margin:20px 0 8px;font-size:16px} .flh span{font-weight:500;font-size:13.5px;color:var(--muted);margin-left:4px} .flnone{margin:20px 0}
+  .flrows{list-style:none;margin:0;padding:0} .flrow{display:grid;grid-template-columns:36px minmax(0,1fr) 74px minmax(0,2.3fr);align-items:center;gap:4px 14px;padding:9px 0;border-top:1px solid var(--line)} .flrow.Empty .flsw{opacity:.45}
+  .flname{min-width:0;overflow-wrap:anywhere} .flname b{display:block;font-size:15px;line-height:1.3} .flname small,.flbar small,.flmoves small{display:block;font-size:13px;color:var(--muted)}
+  .flsw{width:36px;height:36px;border-radius:50%;border:1px solid rgba(20,24,20,.28);background:radial-gradient(circle,var(--surface) 0 5px,rgba(20,24,20,.28) 5px 6px,var(--c) 6px)} .flsw.none{background:radial-gradient(circle,var(--surface) 0 5px,rgba(20,24,20,.28) 5px 6px,transparent 6px),repeating-linear-gradient(45deg,#fff 0 5px,#d9ddd5 5px 10px)}
+  .flst{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px} .flst.Low{background:var(--amber-wash);color:var(--amber-ink)}
+  .flsealed{font-size:13px;color:var(--muted)} .flsealed b{font-size:15px;color:var(--ink)} .flrow .linkbtn{width:auto;min-height:28px;padding:0 4px;font-size:13px}
+  .fllines{display:grid;gap:8px;min-width:0} .flline{display:flex;align-items:center;gap:14px} .flact{flex:0 0 112px} .flact button{width:100%;min-height:42px;padding:0 6px}
+  .flbar{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:0 10px} .flbar small{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;white-space:nowrap} .flbar b{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+  .flbar i{display:block;height:10px;border-radius:999px;background:var(--line);overflow:hidden} .flbar u{display:block;height:100%;border-radius:999px;background:var(--green-600)} .flbar.Low u{background:#D9920A} .flbar.Low b{color:var(--amber-ink)} .flbar.Empty b{color:var(--red-ink)}
+  .flout{margin-top:20px} .flout summary,.flmoves summary{cursor:pointer;font-weight:600;min-height:36px} .flmoves{margin-top:10px} .flmoves ul{list-style:none;margin:0;padding:0} .flmoves li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+  .flgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .flcheck{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:32px;font-weight:600} .flcheck[hidden]{display:none} .flcheck input{width:20px;height:20px;flex:none} .flinfo{margin:12px 0 0;font-size:14px;min-height:20px}
+  #flDlg .f input,#flDlg .f select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px} #flDlg input[type=color]{padding:4px} #flDlg input[readonly]{background:var(--surface-2)}
+  @media (max-width:560px){ .flstats{gap:6px} .flstat{padding:8px 9px;min-height:58px} .flstat b{font-size:17px} .flstat span{font-size:12px} .flrow{grid-template-columns:36px minmax(0,1fr) auto;gap:6px 12px} .flsealed{text-align:right} .fllines{grid-column:1/-1} .flrow .linkbtn{min-height:36px} .flact{flex-basis:104px} .flact:empty{display:none} }
   .prfacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .prfacts span{display:flex;flex-direction:column;padding:4px 10px;border-radius:8px;background:var(--surface-2,#f4f4f1);line-height:1.25}
   .prfacts em{font-style:normal;font-size:11px;color:var(--muted,#6b6f68)} .prfacts b{font-size:13.5px}
   .prfiles{list-style:none;margin:8px 0 4px;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -1469,7 +1488,7 @@ function lock(msg, forget){
     if(typeof cl === "object") cl.claimant = "";
   }
   if(typeof CL === "object"){ CL.jobs = []; CL.claims = []; CL.loaded = false; }
-  if(typeof RS === "object"){ RS.stock = []; RS.history = []; RS.loaded = false; rs = rsBlank(); rsDirty = false; rsDemo = null; }
+  if(typeof RS === "object"){ RS.stock = []; RS.history = []; RS.loaded = false; FL = { spools: [], stock: [], moves: [], used: {}, sizes: {}, loaded: false, loading: false, err: "" }; rs = rsBlank(); rsDirty = false; rsDemo = null; }
   if(typeof hoBlank === "function"){ ho = hoBlank(); hoPhotos = []; hoDirty = false; hoFile = null; for(const k in hoStash) delete hoStash[k]; }
   try{ localStorage.removeItem(PIN_KEY); }catch(e){}
   document.body.classList.add("locked");
@@ -3696,7 +3715,7 @@ function setMode(m){
   if(m === "dash"){ renderDash(); loadRequests(); refreshJobsQuietly(); }
   if(m === "ops"){ clFromCache(); renderDash(); loadClaims(); loadDash(); loadRequests(); loadPrints(); }
   if(m === "requests"){ renderDash(); loadRequests(); }
-  if(m === "print"){ renderDash(); loadPrints(); }
+  if(m === "print"){ renderDash(); loadPrints(); loadFilament(); }
   if(m === "staff"){ renderSt(); loadStaffList(); }
   if(m === "buyback"){ renderBb(); loadBb(); }
   if(m === "promos"){ renderPm(); loadPm(); }
@@ -4383,8 +4402,9 @@ function printHtml(){
         '<i class="reqtag' + (/deliver/i.test(o.delivery) ? ' warn">🚚 ' : '">🏠 ') + esc(o.delivery || "Self-collection") + '</i>' +
         '<div class="prfacts">' + [["Order total", "$" + o.total.toFixed(2)], ["Files", o.files.length], ["Filament", Math.round(grams) + " g"],
           ["Ordered", (o.at ? new Date(o.at).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) + " · " : "") + ago(o.at)],
-          ["Taken by", o.takenBy ? esc(o.takenBy) + (mine ? " (you)" : "") : "No one yet"]].map(([k, v]) => '<span><em>' + k + '</em><b>' + v + '</b></span>').join("") + '</div></div>' +
+          ["Taken by", o.takenBy ? esc(o.takenBy) + (mine ? " (you)" : "") : "No one yet"]].concat(FL.used[o.ref] ? [["Deducted", flG(FL.used[o.ref])]] : []).map(([k, v]) => '<span><em>' + k + '</em><b>' + v + '</b></span>').join("") + '</div></div>' +
         '<div class="jlbtns">' + (isAdmin() && cur[0] !== "done" ? '<button type="button" class="mini cancelbtn" data-prstep="Cancelled" data-prref="' + esc(o.ref) + '">Cancel</button>' : '') +
+          (flOk() && FL.loaded && can && !["New", "Cancelled"].includes(o.status) ? '<button type="button" class="mini" data-florder="' + esc(o.ref) + '">Use filament</button>' : '') +
           (o.status === "Taken" && can ? '<button type="button" class="mini" data-prstep="New" data-prref="' + esc(o.ref) + '">Release</button>' : '') +
           (nx && can ? '<button type="button" class="primary mini" data-prstep="' + nx[0] + '" data-prref="' + esc(o.ref) + '"' + (PR.busy ? ' disabled' : '') + '>' + (PR.busy === o.ref ? 'Saving…' : prNextLabel(o, nx)) + '</button>' : '') + '</div></div>' +
       files + (o.notes ? '<p class="prnote">“' + esc(o.notes) + '”</p>' : '') + (o.promo ? '<small>Promo: ' + esc(o.promo) + '</small>' : '') +
@@ -4392,6 +4412,187 @@ function printHtml(){
       navBlock({ quoteNo: o.ref, name: o.name, contact: o.mobile, machine: "3D print order" }, false) + '</li>';
   }).join("") + '</ul>';
 }
+// ----- Filament Library (3D printing > Filament Library; Apps Script Filament.gs) -----
+// Sealed spools = the Stock tab's count. Grams are kept only for OPEN spools; opening one takes 1 off Stock.
+const FL_LOW = 200, FL_FULL = 1000; // grams: "Low" at or below (whole colour, sealed included); usual spool size
+let FL = { spools: [], stock: [], moves: [], used: {}, sizes: {}, loaded: false, loading: false, err: "" }, FLD = {}, flSaves = 0, FL_Q = "", FL_MAT = "", FL_ST = "";
+let PR_VIEW = lsGet("lbl-pr-view") || "orders";
+const flOk = () => !!(SESSION && SESSION.api >= 12); // older script: "filament..." would fall through to the intake form
+const FL_HEX = { black: "#1b1b1b", white: "#fafafa", grey: "#8e9294", gray: "#8e9294", brown: "#6f4a2f", green: "#2e8b45", red: "#c8202b", skin: "#e8bd9b", yellow: "#f6cf2d", orange: "#f27a21", blue: "#2461b8", pink: "#ee8fb1",
+  "orchid pink": "#d987b8", "fern green": "#4f7942", "snow mountain blue": "#a9c9de", "glacier grey": "#a7b0b5", chamomile: "#f3d878", "night grey": "#4a4d52", greenery: "#88b04b", "strawberry milk": "#f5c3cb",
+  "pineapple yellow": "#f8d648", "ocean blue": "#2f7fa8", "light green": "#a4d8a0", "almond purple": "#a893b5", rosehip: "#b8465a" }; // starting swatch only: the colour saved on a spool wins
+const flBase = m => (/\b(PLA|PETG|ASA|ABS|TPU|PA|PC|PVA|HIPS|PP)/i.exec(m) || ["Other"])[0].toUpperCase();
+const flKey = x => [x.brand, x.material, x.colour].join("|").toLowerCase();
+const flG = n => (Math.round(n * 10) / 10).toLocaleString("en-SG") + " g";
+// "Soleyin Basic PETG Filament (Fern Green)" -> Soleyin / Basic PETG / Fern Green
+function flParse(s){
+  const brand = rsBrandOf(s), clear = /transparent/i.test(s.name), m = /\(([^()]+)\)\s*$/.exec(s.name) || /,\s*([^,]+)$/.exec(s.name), colour = m ? m[1].trim() : clear ? "Transparent" : "";
+  const material = (m ? s.name.slice(0, m.index) : s.name).replace(new RegExp(brand.replace(/[^\w ]/g, "."), "i"), "").replace(/filament|transparent|1\.75 ?mm|-\s*RFID Series/ig, " ").replace(/\s+/g, " ").trim();
+  return { code: s.code, brand, material, colour, hex: FL_HEX[colour.toLowerCase()] || "", sealed: Math.max(Number(s.qty) || 0, 0), spools: [] };
+}
+// One group per colour: Stock items, plus open spools that are not in Stock.
+function flGroups(){
+  const gs = FL.stock.map(flParse);
+  FL.spools.forEach(s => {
+    let g = (s.code && gs.find(x => x.code === s.code)) || gs.find(x => flKey(x) === flKey(s));
+    if(!g){ g = { code: "", brand: s.brand, material: s.material, colour: s.colour, hex: "", sealed: 0, spools: [] }; gs.push(g); }
+    g.spools.push(s); if(s.hex) g.hex = s.hex;
+  });
+  gs.forEach(g => {
+    // ponytail: one sealed size per colour (set with Edit, else the last one opened, else 1 kg); split the Stock item if a colour ever mixes sizes
+    g.full = FL.sizes[g.code] || (g.spools.length ? g.spools[g.spools.length - 1].full : FL_FULL);
+    g.open = g.spools.filter(s => s.left > 0);
+    g.total = g.open.reduce((n, s) => n + s.left, 0) + g.sealed * g.full;
+    g.status = g.total <= 0 ? "Empty" : g.total <= FL_LOW ? "Low" : "OK";
+  });
+  const rank = g => g.status === "Empty" ? 2 : g.open.length ? 0 : 1;
+  return gs.sort((a, b) => rank(a) - rank(b) || flBase(a.material).localeCompare(flBase(b.material)) || flKey(a).localeCompare(flKey(b)));
+}
+function flTake(out){ FL.spools = out.spools || []; FL.stock = out.stock || []; FL.moves = out.moves || []; FL.used = out.usedByOrder || {}; FL.sizes = out.sizes || {}; FL.loaded = true; FL.err = ""; }
+async function loadFilament(){
+  if(FL.loading || !flOk()) return; FL.loading = true; const n = flSaves;
+  try{ const out = await callSheet({ action: "filamentData" }); if(out.result === "success"){ if(n === flSaves) flTake(out); /* else a save finished meanwhile and is newer */ } else if(isAuthMsg(out.message)) lock(authText(out.message, ".")); else FL.err = out.message || "Could not load the Filament Library."; }
+  catch(e){ FL.err = "No connection? Could not load the Filament Library."; }
+  FL.loading = false; if(document.body.classList.contains("mode-print")) renderDash();
+}
+// Round spool in the filament's colour.
+const flSpool = hex => '<span class="flsw' + (hex ? '" style="--c:' + esc(hex) + '"' : ' none"') + ' aria-hidden="true"></span>';
+const flPct = s => s.left > 0 ? Math.min(100, Math.max(1, Math.round(s.left / (s.full || 1) * 100))) : 0;
+const flBar = (pct, tone, text) => '<div class="flbar ' + tone + '"><i><u style="width:' + pct + '%"></u></i><b>' + pct + '%</b><small>' + text + '</small></div>';
+// One row per colour; a second open spool of the same colour gets its own line under it.
+function flRow(g){
+  const recent = Date.now() - 14 * 864e5; // finished spools stay for 14 days, so a wrong deduction can still be corrected
+  const spools = g.spools.filter(s => s.left > 0 || new Date(s.updated) > recent).sort((a, b) => (b.left > 0) - (a.left > 0));
+  const link = (k, id, t) => ' <button type="button" class="linkbtn" data-' + k + '="' + esc(id) + '">' + t + '</button>';
+  const openBtn = '<button type="button" class="mini" data-flopen="' + esc(g.code) + '">Open a spool</button>';
+  const line = (s, k) => '<div class="flline">' + flBar(flPct(s), s.left <= 0 ? "Empty" : s.left <= FL_LOW ? "Low" : "OK", '<span>' + esc(s.id) + ' · ' + (s.left > 0 ? flG(s.left).replace(' g', '') + ' of ' + flG(s.full) : 'finished') + '</span>' + link("flset", s.id, "Edit")) +
+    '<div class="flact">' + (s.left > 0 ? '<button type="button" class="primary mini" data-fluse="' + esc(s.id) + '">Use grams</button>' : k === 0 && g.sealed ? openBtn : '') + '</div></div>';
+  return '<li class="flrow ' + g.status + '">' + flSpool(g.hex) + '<div class="flname"><b>' + esc(g.colour || "No colour") + (g.status === "Low" ? ' <i class="flst Low">Low</i>' : '') + '</b><small>' + esc(g.brand + " · " + g.material) + '</small></div>' +
+    '<div class="flsealed" title="Sealed spools, from Inventory"><b>' + g.sealed + '</b> sealed' + (g.sealed && g.open.length ? link("flopen", g.code, "Open 1") : '') + '</div>' +
+    '<div class="fllines">' + (spools.length ? spools.map(line).join("") : '<div class="flline">' + (g.sealed ? flBar(100, "OK", '<span>Not opened · ' + flG(g.full) + ' each</span>' + link("flsize", g.code, "Edit")) : flBar(0, "Empty", 'None left')) + '<div class="flact">' + (g.sealed ? openBtn : '') + '</div></div>') + '</div></li>';
+}
+const FL_ST_TEST = { open: g => g.open.length > 0, Low: g => g.status === "Low", Empty: g => g.status === "Empty" };
+function flListHtml(){
+  const words = FL_Q.trim().toLowerCase().split(/\s+/).filter(Boolean), has = !!(words.length || FL_ST);
+  const list = flGroups().filter(g => (!FL_MAT || flBase(g.material) === FL_MAT) && (!FL_ST || FL_ST_TEST[FL_ST](g)) && words.every(w => [g.brand, g.material, g.colour, g.code, g.status].concat(g.spools.map(s => s.id)).join(" ").toLowerCase().includes(w)));
+  if(!list.length) return '<p class="hint flnone">' + (has || FL_MAT ? "No filament matches." : "No filament yet. Use + Add filament.") + '</p>';
+  const main = has ? list : list.filter(g => g.status !== "Empty"), out = has ? [] : list.filter(g => g.status === "Empty");
+  return [...new Set(main.map(g => flBase(g.material)))].sort().map(m => { const gs = main.filter(g => flBase(g.material) === m);
+      return '<section><h3 class="flh">' + esc(m) + ' <span>' + gs.length + ' colour' + (gs.length === 1 ? '' : 's') + '</span></h3><ul class="flrows">' + gs.map(flRow).join("") + '</ul></section>'; }).join("") +
+    (out.length ? '<details class="flout"><summary>Out of stock (' + out.length + ')</summary><ul class="flrows">' + out.map(flRow).join("") + '</ul></details>' : '');
+}
+function filamentHtml(){
+  if(!FL.loaded) return FL.err ? '<p class="hostatus err">' + esc(FL.err) + '</p><button type="button" class="mini" data-flreload="1">Try again</button>' : skelRows();
+  const gs = flGroups(), n = k => gs.filter(FL_ST_TEST[k]).length, mats = [...new Set(gs.map(g => flBase(g.material)))].sort();
+  const stat = (k, v, t) => '<button type="button" class="flstat ' + k + '" data-flst="' + k + '" aria-pressed="' + (FL_ST === k) + '"><b>' + v + '</b><span>' + t + '</span></button>';
+  const chip = (v, t) => '<button type="button" data-flmat="' + esc(v) + '" aria-pressed="' + (FL_MAT === v) + '">' + esc(t) + '</button>';
+  return '<div class="flstats">' + stat("", (Math.round(gs.reduce((a, g) => a + g.total, 0) / 100) / 10).toLocaleString("en-SG") + ' kg', 'all filament') + stat("open", n("open"), 'opened') + stat("Low", n("Low"), 'low') + stat("Empty", n("Empty"), 'out of stock') + '</div>' +
+    '<div class="fltools"><input type="search" id="flQ" value="' + esc(FL_Q) + '" placeholder="Search colour, brand or code" aria-label="Search filament"><button type="button" class="primary mini" data-fladd="1">+ Add filament</button></div>' +
+    '<div class="flchips" role="group" aria-label="Material">' + chip("", "All") + mats.map(m => chip(m, m)).join("") + '</div>' +
+    '<div id="flList">' + flListHtml() + '</div><p class="hint">Sealed spools are the Inventory count. Low = ' + FL_LOW + ' g or less in total for that colour.</p>' +
+    (FL.moves.length ? '<details class="flmoves"><summary>Recent changes</summary><ul>' + FL.moves.map(m => '<li><b>' + esc(m.id) + '</b> ' + esc(m.reason) + ' ' + (m.change ? (m.change > 0 ? '+' : '') + flG(m.change) + ' → ' : '') + flG(m.left) +
+      '<small>' + esc([new Date(m.at).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), m.by, m.ref, m.note].filter(Boolean).join(" · ")) + '</small></li>').join("") + '</ul></details>' : '');
+}
+// Website grams include a 20% allowance, so take it off to suggest what the printer really uses. Only files in the spool's material.
+function flSuggest(ref, spool){
+  const o = PR.orders.find(x => x.ref === ref); if(!o || !spool) return 0;
+  return Math.round(o.files.filter(f => flBase(f.material) === flBase(spool.material)).reduce((n, f) => n + f.grams * 1, 0) / 1.2);
+}
+function flDialog(d){
+  FLD = Object.assign({ saveId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), busy: false }, d);
+  let el = document.getElementById("flDlg");
+  if(!el){ el = document.createElement("dialog"); el.id = "flDlg"; el.className = "prdlg"; document.body.appendChild(el);
+    el.addEventListener("input", flDlgInput); el.addEventListener("submit", flSave);
+    el.addEventListener("cancel", e => { if(FLD.busy) e.preventDefault(); });
+    el.addEventListener("click", e => { if(e.target.closest("[data-flclose]") && !FLD.busy) el.close(); }); }
+  const inp = (k, label, val, extra) => '<label class="f">' + label + '<input name="' + k + '" value="' + esc(val) + '" ' + (extra || 'maxlength="40" required') + '></label>';
+  const num = 'type="number" inputmode="decimal" step="0.1" required ', s = FL.spools.find(x => x.id === d.id), note = inp("note", "Note (optional)", "", 'maxlength="200"');
+  let title, body, btn;
+  if(d.kind === "use"){
+    const spools = FL.spools.filter(x => x.left > 0), orders = PR.orders.filter(o => !["New", "Cancelled"].includes(o.status) || o.ref === d.ref);
+    title = "Use grams"; btn = "Deduct";
+    body = '<label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + x.material + " " + x.colour + " · " + flG(x.left)) + '</option>').join("") + '</select></label>' +
+      '<label class="f">Print order<select name="ref"><option value="">No order (test print, failed print...)</option>' + orders.map(o => '<option value="' + esc(o.ref) + '"' + (o.ref === d.ref ? ' selected' : '') + '>' + esc(o.ref + " · " + o.name) + '</option>').join("") + '</select></label>' +
+      inp("grams", "Grams used (from the slicer)", "", num + 'min="0.1"') + note;
+  } else if(d.kind === "set"){
+    title = "Edit " + s.id; btn = "Save";
+    body = '<p class="hint">' + esc([s.brand, s.material, s.colour].join(" · ")) + '. Now ' + flG(s.left) + ' of ' + flG(s.full) + '.</p>' + inp("left", "Grams really left (without the empty spool's weight)", s.left, num + 'min="0"') + inp("full", "Weight when full (g)", s.full, num + 'min="1" max="10000"') + inp("hex", "Swatch colour", s.hex || "#cccccc", 'type="color"') + note;
+  } else if(d.kind === "size"){
+    const g = flGroups().find(x => x.code === d.code);
+    title = "Edit sealed spools"; btn = "Save";
+    body = '<p class="hint">' + esc([g.brand, g.material, g.colour].join(" · ")) + '. ' + g.sealed + ' sealed. To change how many you have, use Stock count in Inventory. If a spool is already opened, use Open a spool and enter its grams there.</p>' + inp("full", "Filament on each sealed spool (g)", g.full, num + 'min="1" max="10000"') + note;
+  } else {
+    const g = flGroups().find(x => x.code && x.code === d.code) || { brand: "", material: "", colour: "", hex: "", full: FL_FULL };
+    title = d.code ? "Open a spool" : "Add filament"; btn = d.code ? "Open spool" : "Add filament";
+    body = '<label class="f">Stock item<select name="code"><option value="">Not in Stock</option>' + flGroups().filter(x => x.code).map(x => '<option value="' + esc(x.code) + '"' + (x.code === d.code ? ' selected' : '') + '>' + esc([x.brand, x.material, x.colour].join(" ") + " (" + x.sealed + " sealed)") + '</option>').join("") + '</select></label>' +
+      '<label class="flcheck"><input type="checkbox" name="takeStock" checked> Take 1 sealed spool off Stock</label><div class="flgrid">' +
+      inp("brand", "Brand", g.brand) + inp("material", "Material", g.material, 'maxlength="40" required placeholder="PLA, PETG, ASA, TPU..."') + inp("colour", "Colour name", g.colour) + inp("hex", "Swatch colour", g.hex || "#cccccc", 'type="color"') +
+      inp("full", "Full weight (g)", g.full, num + 'min="1" max="10000"') + inp("left", "Grams left now", g.full, num + 'min="0"') + '</div>' + note;
+  }
+  el.innerHTML = '<form><div class="prdhead"><b>' + esc(title) + '</b></div>' + body + '<p class="flinfo" id="flInfo" role="status"></p><div class="prdbtns"><button type="submit" class="primary">' + btn + '</button><button type="button" class="linkbtn" data-flclose="1">Cancel</button></div></form>';
+  if(d.kind === "use") flFillGrams();
+  flInfo(); el.showModal();
+}
+const flForm = () => document.querySelector("#flDlg form");
+function flFillGrams(){ const f = flForm(), n = flSuggest(f.ref.value, FL.spools.find(x => x.id === f.elements.id.value)); if(!FLD.typed) f.grams.value = n || ""; }
+function flDlgInput(e){
+  const f = flForm(), k = e.target.name;
+  if(k === "grams") FLD.typed = true;
+  if(FLD.kind === "use" && (k === "id" || k === "ref")) flFillGrams();
+  if(FLD.kind === "open" && k === "code"){ const g = flGroups().find(x => x.code && x.code === f.code.value);
+    if(g){ f.brand.value = g.brand; f.material.value = g.material; f.colour.value = g.colour; f.hex.value = g.hex || "#cccccc"; f.full.value = f.left.value = g.full; f.takeStock.checked = g.sealed > 0; } }
+  if(FLD.kind === "open" && k === "full") f.left.value = f.full.value;
+  flInfo();
+}
+function flInfo(){
+  const f = flForm(), el = document.getElementById("flInfo"); let t = "";
+  if(FLD.kind === "use"){
+    const s = FL.spools.find(x => x.id === f.elements.id.value), g = Number(f.grams.value), done = FL.used[f.ref.value];
+    if(done) t += '<b class="up">' + flG(done) + ' was already deducted for this order.</b> ';
+    if(f.ref.value && s && !FLD.typed && g) t += 'Estimate from the order, without the 20% allowance. Change it to the slicer\'s figure if you have it. ';
+    if(s && g > 0) t += g > s.left ? '<b class="up">' + esc(s.id) + ' has only ' + flG(s.left) + '. Deduct that here and the rest from another spool.</b>' : flG(s.left) + ' → <b>' + flG(s.left - g) + ' left</b> after saving.';
+  }
+  if(FLD.kind === "set"){ const l = Number(f.left.value), w = Number(f.full.value); t = l > w ? '<b class="up">Grams left can\'t be more than the full weight.</b>' : w > 0 ? 'Will show <b>' + flPct({ left: l, full: w }) + '%</b> after saving.' : ""; }
+  if(FLD.kind === "size"){ const g = flGroups().find(x => x.code === FLD.code); t = g.sealed + ' × ' + flG(Number(f.full.value) || 0) + ' = <b>' + flG(g.sealed * (Number(f.full.value) || 0)) + ' sealed</b>'; }
+  if(FLD.kind === "open"){
+    const g = flGroups().find(x => x.code && x.code === f.code.value), box = f.takeStock;
+    box.parentNode.hidden = !g; box.disabled = !(g && g.sealed); if(box.disabled) box.checked = false;
+    [f.brand, f.material, f.colour].forEach(i => { i.readOnly = !!g && !!i.value; });
+    if(g) t = box.checked ? 'Stock: ' + g.sealed + ' → <b>' + (g.sealed - 1) + ' sealed</b> after saving.' : g.sealed ? 'Stock stays at ' + g.sealed + '. Untick only for a spool that was already taken off Stock.' : 'Stock has no sealed spool of this, so nothing is taken off.';
+  }
+  el.className = "flinfo"; el.innerHTML = t;
+}
+async function flSave(e){
+  e.preventDefault(); if(FLD.busy) return;
+  const f = flForm(), v = Object.fromEntries(new FormData(f)), b = f.querySelector("[type=submit]"), label = b.textContent, info = document.getElementById("flInfo");
+  v.takeStock = !!(f.takeStock && f.takeStock.checked); if(FLD.kind === "set") v.id = FLD.id; if(FLD.kind === "size") v.code = FLD.code;
+  FLD.busy = true; b.disabled = true; b.textContent = "Saving…"; let msg = "";
+  try{
+    const out = await callSheet(Object.assign(v, { action: { use: "filamentUse", set: "filamentSet", size: "filamentSize", open: "filamentOpen" }[FLD.kind], saveId: FLD.saveId }));
+    if(out.result === "success"){ flSaves++; flTake(out); if(FLD.kind === "open") RS.loaded = false; document.getElementById("flDlg").close(); toast("Saved."); renderDash(); }
+    else if(isAuthMsg(out.message)){ document.getElementById("flDlg").close(); lock(authText(out.message, ".")); }
+    else msg = out.message || "Not saved.";
+  }catch(err){ msg = "No connection? Tap " + label + " again: it will not be counted twice."; }
+  FLD.busy = false; b.disabled = false; b.textContent = label;
+  if(msg){ info.className = "flinfo hostatus err"; info.textContent = msg; }
+}
+document.getElementById("dashPane").addEventListener("input", e => {
+  if(e.target.id !== "flQ") return; FL_Q = e.target.value;
+  document.getElementById("flList").innerHTML = flListHtml();
+});
+document.getElementById("dashPane").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return; const d = b.dataset;
+  if(d.prview){ PR_VIEW = d.prview; lsSet("lbl-pr-view", PR_VIEW); REQ.msg = ""; renderDash(); if(PR_VIEW === "library") loadFilament(); }
+  else if(d.flreload){ FL.err = ""; renderDash(); loadFilament(); }
+  else if("flst" in d){ FL_ST = FL_ST === d.flst ? "" : d.flst; renderDash(); }
+  else if("flmat" in d){ FL_MAT = d.flmat; renderDash(); }
+  else if(d.fladd) flDialog({ kind: "open", code: "" });
+  else if(d.flopen) flDialog({ kind: "open", code: d.flopen });
+  else if(d.fluse) flDialog({ kind: "use", id: d.fluse, ref: "" });
+  else if(d.florder) flDialog({ kind: "use", id: "", ref: d.florder });
+  else if(d.flsize) flDialog({ kind: "size", code: d.flsize });
+  else if(d.flset) flDialog({ kind: "set", id: d.flset });
+});
 function prReadyMsg(o){
   const hi = "Hi " + (String(o.name || "").trim() || "there") + ", good news! Your 3D print order " + o.ref + " is ready";
   return /deliver/i.test(o.delivery)
@@ -4744,7 +4945,9 @@ function renderDash(){
   const p = document.getElementById("dashPane"); if(!p) return;
   reqBadge();
   if(document.body.classList.contains("mode-print")){
-    p.innerHTML = '<div class="dashhead"><h1>3D printing</h1><span>Print orders from layerbylayersg.com/print</span></div><div class="stage dashcard">' + printHtml() + (REQ.msg ? '<p class="hostatus ' + REQ.kind + '">' + esc(REQ.msg) + '</p>' : '') + '</div>';
+    const lib = flOk() && PR_VIEW === "library", vtab = (k, t) => '<button type="button" role="tab" data-prview="' + k + '" aria-selected="' + ((k === "library") === lib) + '">' + t + '</button>';
+    p.innerHTML = '<div class="dashhead"><h1>3D printing</h1><span>' + (lib ? 'Grams left on each filament' : 'Print orders from layerbylayersg.com/print') + '</span></div>' +
+      (flOk() ? '<div class="seg subseg flview" role="tablist" aria-label="3D printing">' + vtab("orders", "Print orders") + vtab("library", "Filament Library") + '</div>' : '') + '<div class="stage dashcard">' + (lib ? filamentHtml() : printHtml()) + (REQ.msg ? '<p class="hostatus ' + REQ.kind + '">' + esc(REQ.msg) + '</p>' : '') + '</div>';
     return;
   }
   // "New requests" (under Jobs) shares this view: same buttons and handlers, just the one list
