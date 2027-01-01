@@ -509,7 +509,7 @@
   .flbar{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:0 10px} .flbar small{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;white-space:nowrap} .flbar b{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
   .flbar i{display:block;height:10px;border-radius:999px;background:var(--line);overflow:hidden} .flbar u{display:block;height:100%;border-radius:999px;background:var(--green-600)} .flbar.Low u{background:#D9920A} .flbar.Low b{color:var(--amber-ink)} .flbar.Empty b{color:var(--red-ink)}
   .flout{margin-top:20px} .flout summary,.flmoves summary{cursor:pointer;font-weight:600;min-height:36px} .flmoves{margin-top:10px} .flmoves ul{list-style:none;margin:0;padding:0} .flmoves li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
-  .flgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .flcheck{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:32px;font-weight:600} .flcheck[hidden]{display:none} .flcheck input{width:20px;height:20px;flex:none} .flinfo{margin:12px 0 0;font-size:14px;min-height:20px}
+  .flgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .flcheck{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:32px;font-weight:600} .flcheck[hidden]{display:none} .flcheck input{width:20px;height:20px;flex:none} .fldot{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #0003;margin-right:8px;vertical-align:-3px} .flparts{border:0;padding:0;margin:12px 0 0;min-width:0} .flparts legend{padding:0;font-size:14px} .flparts .flcheck{margin-top:2px;font-weight:400} .flinfo{margin:12px 0 0;font-size:14px;min-height:20px}
   #flDlg .f input,#flDlg .f select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px} #flDlg input[type=color]{padding:4px} #flDlg input[readonly]{background:var(--surface-2)}
   @media (max-width:560px){ .flstats{gap:6px} .flstat{padding:8px 9px;min-height:58px} .flstat b{font-size:17px} .flstat span{font-size:12px} .flrow{grid-template-columns:36px minmax(0,1fr) auto;gap:6px 12px} .flsealed{text-align:right} .fllines{grid-column:1/-1} .flrow .linkbtn{min-height:36px} .flact{flex-basis:104px} .flact:empty{display:none} }
   .prfacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .prfacts span{display:flex;flex-direction:column;padding:4px 10px;border-radius:8px;background:var(--surface-2,#f4f4f1);line-height:1.25}
@@ -4493,10 +4493,11 @@ function filamentHtml(){
     (FL.moves.length ? '<details class="flmoves"><summary>Recent changes</summary><ul>' + FL.moves.map(m => '<li><b>' + esc(m.id) + '</b> ' + esc(m.reason) + ' ' + (m.change ? (m.change > 0 ? '+' : '') + flG(m.change) + ' → ' : '') + flG(m.left) +
       '<small>' + esc([new Date(m.at).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), m.by, m.ref, m.note].filter(Boolean).join(" · ")) + '</small></li>').join("") + '</ul></details>' : '');
 }
-// Website grams include a 20% allowance, so take it off to suggest what the printer really uses. Only files in the spool's material.
-function flSuggest(ref, spool){
-  const o = PR.orders.find(x => x.ref === ref); if(!o || !spool) return 0;
-  return Math.round(o.files.filter(f => flBase(f.material) === flBase(spool.material)).reduce((n, f) => n + f.grams * 1, 0) / 1.2);
+// The order's grams include a 20% allowance (x 1.2), so take it off to get what the printer really uses. One entry per colour.
+function flParts(ref){
+  const o = PR.orders.find(x => x.ref === ref), by = {};
+  (o ? o.files : []).forEach(f => { const k = f.material + " " + String(f.colours || "").replace(/^1\)\s*/, ""); (by[k] = by[k] || { k, n: 0, g: 0 }).n++; by[k].g += f.grams / 1.2; });
+  return Object.values(by);
 }
 const flNeed = ref => [...new Set(((PR.orders.find(x => x.ref === ref) || {}).files || []).map(f => f.material))];
 function flDialog(d){
@@ -4516,7 +4517,7 @@ function flDialog(d){
     body = '<label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + (spools.length ? '<optgroup label="Opened spools">' : '') + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + x.material + " " + x.colour + " · " + flG(x.left)) + '</option>').join("") + (spools.length ? '</optgroup>' : '') +
       '<optgroup label="Filament library (full spools)">' + sealed.map(x => '<option value="+' + esc(x.code) + '">' + esc([x.brand, x.material, x.colour].join(" ") + " · " + x.sealed + " × " + flG(x.full)) + '</option>').join("") + '</optgroup><option value="+">+ Add a spool that is not listed</option></select></label>' +
       '<label class="f">Print order<select name="ref"><option value="">No order (test print, failed print...)</option>' + orders.map(o => '<option value="' + esc(o.ref) + '"' + (o.ref === d.ref ? ' selected' : '') + '>' + esc(o.ref + " · " + o.name) + '</option>').join("") + '</select></label>' +
-      inp("grams", "Grams used (from the slicer)", d.grams || "", num + 'min="0.1"') + note;
+      '<div id="flParts"></div>' + inp("grams", "Grams to deduct", d.grams || "", num + 'min="0.1"') + note;
   } else if(d.kind === "set"){
     title = "Edit " + s.id; btn = "Save";
     body = '<p class="hint">' + esc([s.brand, s.material, s.colour].join(" · ")) + '. Now ' + flG(s.left) + ' of ' + flG(s.full) + '.</p>' + inp("left", "Grams really left (without the empty spool's weight)", s.left, num + 'min="0"') + inp("full", "Weight when full (g)", s.full, num + 'min="1" max="10000"') + inp("hex", "Swatch colour", s.hex || "#cccccc", 'type="color"') + note;
@@ -4533,7 +4534,7 @@ function flDialog(d){
       inp("full", "Full weight (g)", g.full, num + 'min="1" max="10000"') + inp("left", "Grams left now", g.full, num + 'min="0"') + '</div>' + note;
   }
   el.innerHTML = '<form><div class="prdhead"><b>' + esc(title) + '</b></div>' + body + '<p class="flinfo" id="flInfo" role="status"></p><div class="prdbtns"><button type="submit" class="primary">' + btn + '</button><button type="button" class="linkbtn" data-flclose="1">Cancel</button></div></form>';
-  if(d.kind === "use") flFillGrams();
+  if(d.kind === "use") flShowParts();
   flInfo(); if(!el.open) el.showModal();
 }
 const flForm = () => document.querySelector("#flDlg form");
@@ -4542,12 +4543,24 @@ function flPick(v){
   const g = v[0] === "+" && flGroups().find(x => x.code && x.code === v.slice(1));
   return g ? { id: "A full spool", material: g.material, left: g.full, full: g.full, g } : FL.spools.find(x => x.id === v);
 }
-function flFillGrams(){ const f = flForm(), n = flSuggest(f.ref.value, flPick(f.elements.id.value)); if(!FLD.typed) f.grams.value = n || ""; }
+// One colour: the whole order. More colours means more spools, so tick what this spool printed.
+function flShowParts(){
+  const ps = flParts(flForm().ref.value);
+  document.getElementById("flParts").innerHTML = ps.length < 2 ? "" : '<fieldset class="flparts"><legend>Which colours did this spool print?</legend>' + ps.map((p, i) => '<label class="flcheck"><input type="checkbox" name="part" value="' + i + '"><span>' + ((/#[0-9a-f]{6}/i.exec(p.k) || []).map(h => '<i class="fldot" style="background:' + h + '"></i>').join("")) + esc(p.k) + ' · ' + p.n + (p.n > 1 ? ' files' : ' file') + ' · ' + flG(Math.round(p.g)) + '</span></label>').join("") + '</fieldset>';
+  flFillGrams();
+}
+function flFillGrams(){
+  if(FLD.typed) return;
+  const f = flForm(), ps = flParts(f.ref.value), on = [...f.querySelectorAll("[name=part]:checked")].map(x => ps[x.value]);
+  const n = ps.length < 2 ? ps.reduce((a, p) => a + p.g, 0) - (FL.used[f.ref.value] || 0) : on.reduce((a, p) => a + p.g, 0);
+  f.grams.value = n >= 0.5 ? Math.round(n) : "";
+}
 function flDlgInput(e){
   const f = flForm(), k = e.target.name;
   if(k === "grams") FLD.typed = true;
-  if(FLD.kind === "use" && k === "id" && f.elements.id.value === "+") return flDialog({ kind: "open", code: "", back: { ref: f.ref.value, grams: FLD.typed ? f.grams.value : "", typed: FLD.typed } });
-  if(FLD.kind === "use" && (k === "id" || k === "ref")) flFillGrams();
+  if(FLD.kind === "use" && k === "id" && f.elements.id.value === "+") return flDialog({ kind: "open", code: "", back: { ref: f.ref.value, grams: f.grams.value, typed: FLD.typed || !!f.querySelector("[name=part]:checked") } });
+  if(k === "ref"){ FLD.typed = false; flShowParts(); }
+  if(k === "part"){ FLD.typed = false; flFillGrams(); }
   if(FLD.kind === "open" && k === "code"){ const g = flGroups().find(x => x.code && x.code === f.code.value);
     if(g){ f.brand.value = g.brand; f.material.value = g.material; f.colour.value = g.colour; f.hex.value = g.hex || "#cccccc"; f.full.value = f.left.value = g.full; f.takeStock.checked = g.sealed > 0; } }
   if(FLD.kind === "open" && k === "full") f.left.value = f.full.value;
@@ -4558,8 +4571,9 @@ function flInfo(){
   if(FLD.kind === "use"){
     const s = flPick(f.elements.id.value), g = Number(f.grams.value), done = FL.used[f.ref.value];
     if(done) t += '<b class="up">' + flG(done) + ' was already deducted for this order.</b> ';
-    if(f.ref.value && s && !FLD.typed && g) t += 'Estimate from the order, without the 20% allowance. Change it to the slicer\'s figure if you have it. ';
-    const need = flNeed(f.ref.value), have = m => FL.spools.some(x => x.left > 0 && flBase(x.material) === flBase(m)) || flGroups().some(x => x.sealed > 0 && flBase(x.material) === flBase(m)), none = need.filter(m => !have(m));
+    const need = flNeed(f.ref.value); if(f.ref.value && !FLD.typed && g) t += 'Grams filled in from the order, minus the 20% buffer. ';
+    if(s && need.length && !need.some(m => flBase(m) === flBase(s.material))) t += '<b class="up">The order form says ' + esc(need.join(", ")) + ' but this spool is ' + esc(s.material) + ', so the real weight will differ. Check the slicer.</b> ';
+    const have = m => FL.spools.some(x => x.left > 0 && flBase(x.material) === flBase(m)) || flGroups().some(x => x.sealed > 0 && flBase(x.material) === flBase(m)), none = need.filter(m => !have(m));
     if(!s && need.length) t += 'The order form says ' + esc(need.join(", ")) + '.' + (none.length ? ' <b class="up">You have no ' + esc(none.join(", ")) + ' in the library.</b> Choose "+ Add a spool that is not listed" to add it.' : ' ');
     const said = (PR.orders.find(x => x.ref === f.ref.value) || {}).notes;
     if(said) t += ' Customer\'s note: <b>' + esc(said.trim()) + '</b> ';
@@ -4579,7 +4593,7 @@ function flInfo(){
 async function flSave(e){
   e.preventDefault(); if(FLD.busy) return;
   const f = flForm(), v = Object.fromEntries(new FormData(f)), b = f.querySelector("[type=submit]"), label = b.textContent, info = document.getElementById("flInfo");
-  v.takeStock = !!(f.takeStock && f.takeStock.checked); if(FLD.kind === "set") v.id = FLD.id; if(FLD.kind === "size") v.code = FLD.code;
+  v.takeStock = !!(f.takeStock && f.takeStock.checked); delete v.part; if(FLD.kind === "set") v.id = FLD.id; if(FLD.kind === "size") v.code = FLD.code;
   const pick = FLD.kind === "use" && flPick(v.id);
   if(pick && Number(v.grams) > pick.left) return; // the message under the form already says why
   FLD.busy = true; b.disabled = true; b.textContent = "Saving…"; let msg = "";
