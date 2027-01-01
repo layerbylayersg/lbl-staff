@@ -4498,6 +4498,7 @@ function flSuggest(ref, spool){
   const o = PR.orders.find(x => x.ref === ref); if(!o || !spool) return 0;
   return Math.round(o.files.filter(f => flBase(f.material) === flBase(spool.material)).reduce((n, f) => n + f.grams * 1, 0) / 1.2);
 }
+const flNeed = ref => [...new Set(((PR.orders.find(x => x.ref === ref) || {}).files || []).map(f => f.material))];
 function flDialog(d){
   FLD = Object.assign({ saveId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), busy: false }, d);
   let el = document.getElementById("flDlg");
@@ -4509,11 +4510,13 @@ function flDialog(d){
   const num = 'type="number" inputmode="decimal" step="0.1" required ', s = FL.spools.find(x => x.id === d.id), note = inp("note", "Note (optional)", "", 'maxlength="200"');
   let title, body, btn;
   if(d.kind === "use"){
-    const spools = FL.spools.filter(x => x.left > 0), orders = PR.orders.filter(o => !["New", "Cancelled"].includes(o.status) || o.ref === d.ref);
+    const need = flNeed(d.ref), first = a => a.sort((x, y) => need.some(n => flBase(n) === flBase(y.material)) - need.some(n => flBase(n) === flBase(x.material)));
+    const spools = first(FL.spools.filter(x => x.left > 0)), sealed = first(flGroups().filter(x => x.code && x.sealed > 0)), orders = PR.orders.filter(o => !["New", "Cancelled"].includes(o.status) || o.ref === d.ref);
     title = "Use grams"; btn = "Deduct";
-    body = '<label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + x.material + " " + x.colour + " · " + flG(x.left)) + '</option>').join("") + '</select></label>' +
+    body = '<label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + (spools.length ? '<optgroup label="Opened spools">' : '') + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + x.material + " " + x.colour + " · " + flG(x.left)) + '</option>').join("") + (spools.length ? '</optgroup>' : '') +
+      '<optgroup label="Sealed: choose one to open it">' + sealed.map(x => '<option value="+' + esc(x.code) + '">' + esc([x.brand, x.material, x.colour].join(" ") + " (" + x.sealed + " sealed)") + '</option>').join("") + '</optgroup><option value="+">+ Add a spool that is not listed</option></select></label>' +
       '<label class="f">Print order<select name="ref"><option value="">No order (test print, failed print...)</option>' + orders.map(o => '<option value="' + esc(o.ref) + '"' + (o.ref === d.ref ? ' selected' : '') + '>' + esc(o.ref + " · " + o.name) + '</option>').join("") + '</select></label>' +
-      inp("grams", "Grams used (from the slicer)", "", num + 'min="0.1"') + note;
+      inp("grams", "Grams used (from the slicer)", d.grams || "", num + 'min="0.1"') + note;
   } else if(d.kind === "set"){
     title = "Edit " + s.id; btn = "Save";
     body = '<p class="hint">' + esc([s.brand, s.material, s.colour].join(" · ")) + '. Now ' + flG(s.left) + ' of ' + flG(s.full) + '.</p>' + inp("left", "Grams really left (without the empty spool's weight)", s.left, num + 'min="0"') + inp("full", "Weight when full (g)", s.full, num + 'min="1" max="10000"') + inp("hex", "Swatch colour", s.hex || "#cccccc", 'type="color"') + note;
@@ -4531,13 +4534,14 @@ function flDialog(d){
   }
   el.innerHTML = '<form><div class="prdhead"><b>' + esc(title) + '</b></div>' + body + '<p class="flinfo" id="flInfo" role="status"></p><div class="prdbtns"><button type="submit" class="primary">' + btn + '</button><button type="button" class="linkbtn" data-flclose="1">Cancel</button></div></form>';
   if(d.kind === "use") flFillGrams();
-  flInfo(); el.showModal();
+  flInfo(); if(!el.open) el.showModal();
 }
 const flForm = () => document.querySelector("#flDlg form");
 function flFillGrams(){ const f = flForm(), n = flSuggest(f.ref.value, FL.spools.find(x => x.id === f.elements.id.value)); if(!FLD.typed) f.grams.value = n || ""; }
 function flDlgInput(e){
   const f = flForm(), k = e.target.name;
   if(k === "grams") FLD.typed = true;
+  if(FLD.kind === "use" && k === "id" && f.elements.id.value[0] === "+") return flDialog({ kind: "open", code: f.elements.id.value.slice(1), back: { ref: f.ref.value, grams: FLD.typed ? f.grams.value : "", typed: FLD.typed } });
   if(FLD.kind === "use" && (k === "id" || k === "ref")) flFillGrams();
   if(FLD.kind === "open" && k === "code"){ const g = flGroups().find(x => x.code && x.code === f.code.value);
     if(g){ f.brand.value = g.brand; f.material.value = g.material; f.colour.value = g.colour; f.hex.value = g.hex || "#cccccc"; f.full.value = f.left.value = g.full; f.takeStock.checked = g.sealed > 0; } }
@@ -4550,6 +4554,8 @@ function flInfo(){
     const s = FL.spools.find(x => x.id === f.elements.id.value), g = Number(f.grams.value), done = FL.used[f.ref.value];
     if(done) t += '<b class="up">' + flG(done) + ' was already deducted for this order.</b> ';
     if(f.ref.value && s && !FLD.typed && g) t += 'Estimate from the order, without the 20% allowance. Change it to the slicer\'s figure if you have it. ';
+    const need = flNeed(f.ref.value), have = m => FL.spools.some(x => x.left > 0 && flBase(x.material) === flBase(m)) || flGroups().some(x => x.sealed > 0 && flBase(x.material) === flBase(m)), none = need.filter(m => !have(m));
+    if(!s && need.length) t += 'This order needs ' + esc(need.join(", ")) + '.' + (none.length ? ' <b class="up">You have no ' + esc(none.join(", ")) + ' in the library.</b> Choose "+ Add a spool that is not listed" to add it.' : ' ');
     if(s && g > 0) t += g > s.left ? '<b class="up">' + esc(s.id) + ' has only ' + flG(s.left) + '. Deduct that here and the rest from another spool.</b>' : flG(s.left) + ' → <b>' + flG(s.left - g) + ' left</b> after saving.';
   }
   if(FLD.kind === "set"){ const l = Number(f.left.value), w = Number(f.full.value); t = l > w ? '<b class="up">Grams left can\'t be more than the full weight.</b>' : w > 0 ? 'Will show <b>' + flPct({ left: l, full: w }) + '%</b> after saving.' : ""; }
@@ -4569,7 +4575,9 @@ async function flSave(e){
   FLD.busy = true; b.disabled = true; b.textContent = "Saving…"; let msg = "";
   try{
     const out = await callSheet(Object.assign(v, { action: { use: "filamentUse", set: "filamentSet", size: "filamentSize", open: "filamentOpen" }[FLD.kind], saveId: FLD.saveId }));
-    if(out.result === "success"){ flSaves++; flTake(out); if(FLD.kind === "open") RS.loaded = false; document.getElementById("flDlg").close(); toast("Saved."); renderDash(); }
+    const had = FL.spools.map(x => x.id);
+    if(out.result === "success"){ flSaves++; flTake(out); if(FLD.kind === "open") RS.loaded = false; document.getElementById("flDlg").close(); toast("Saved."); renderDash();
+      if(FLD.back){ const made = FL.spools.find(x => !had.includes(x.id)); flDialog(Object.assign({ kind: "use", id: made ? made.id : "" }, FLD.back)); return; } }
     else if(isAuthMsg(out.message)){ document.getElementById("flDlg").close(); lock(authText(out.message, ".")); }
     else msg = out.message || "Not saved.";
   }catch(err){ msg = "No connection? Tap " + label + " again: it will not be counted twice."; }
