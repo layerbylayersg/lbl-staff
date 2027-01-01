@@ -4267,8 +4267,8 @@ function bizDaysSince(iso){
 // The next step on a job and the screen that does it: Handover -> Service report -> Takeover (on-site: just the report).
 function jobNext(j){
   if(isOnsiteJob(j)) return { mode: "report", label: "Service report", stage: 2 };
-  if(j.status === "Confirmed" && !j.handover) return { mode: "handover", label: "Receive printer", stage: 1 };
-  if(j.handover && (j.report || j.savedReport)) return { mode: "takeover", label: "Return printer", stage: 3 };
+  if(j.status === "Confirmed" && !j.handover) return { mode: "handover", label: "Receive", stage: 1 };
+  if(j.handover && (j.report || j.savedReport)) return { mode: "takeover", label: "Return", stage: 3 };
   return { mode: "report", label: "Service report", stage: 2 };
 }
 const HOME_STAGES = { 1: "To receive", 2: "To service", 3: "Ready to return" };
@@ -4744,7 +4744,7 @@ async function prDlgClick(e){
   }
   if(how === "chat") window.open("https://wa.me/" + waNumber(o.mobile) + "?text=" + encodeURIComponent(text), "_blank", "noopener");
   d.close();
-  if(PRD.mdr){ toast("Message ready in WhatsApp. When the printer goes back, do Return printer."); return; }
+  if(PRD.mdr){ toast("Message ready in WhatsApp. When it goes back to the customer, press Return."); return; }
   await prSetStatus(PRD.ref, "Ready");
 }
 async function prSetStatus(ref, step){
