@@ -510,7 +510,7 @@
   .flbar{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:0 10px} .flbar small{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;white-space:nowrap} .flbar b{font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
   .flbar i{display:block;height:10px;border-radius:999px;background:var(--line);overflow:hidden} .flbar u{display:block;height:100%;border-radius:999px;background:var(--green-600)} .flbar.Low u{background:#D9920A} .flbar.Low b{color:var(--amber-ink)} .flbar.Empty b{color:var(--red-ink)}
   .flout{margin-top:20px} .flout summary,.flmoves summary{cursor:pointer;font-weight:600;min-height:36px} .flmoves{margin-top:10px} .flmoves ul{list-style:none;margin:0;padding:0} .flmoves li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
-  .flgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .flcheck{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:32px;font-weight:600} .flcheck[hidden]{display:none} .flcheck input{width:20px;height:20px;flex:none} .fldot{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #0003;margin-right:8px;vertical-align:-3px} .flparts{border:0;padding:0;margin:12px 0 0;min-width:0} .flparts legend{padding:0;font-size:14px} .flparts .flcheck{margin-top:2px;font-weight:400} .flinfo{margin:12px 0 0;font-size:14px;min-height:20px}
+  .flgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} .flcheck{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:32px;font-weight:600} .flcheck[hidden]{display:none} .flcheck input{width:20px;height:20px;flex:none} .fldot{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #0003;margin-right:8px;vertical-align:-3px} .flparts{border:0;padding:0;margin:12px 0 0;min-width:0} .flparts legend{padding:0;font-size:14px} .flparts .flcheck{margin-top:2px;font-weight:400} .flhits{display:grid;gap:6px} .flhits:not(:empty){margin-top:8px} .flhits button{min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:inherit;background:var(--surface-2);border:1px solid var(--line,#ddd);border-radius:8px;cursor:pointer} .flhits button:hover{border-color:currentColor} .flinfo{margin:12px 0 0;font-size:14px;min-height:20px}
   #flDlg .f input,#flDlg .f select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px} #flDlg input[type=color]{padding:4px} #flDlg input[readonly]{background:var(--surface-2)}
   @media (max-width:560px){ .flstats{gap:6px} .flstat{padding:8px 9px;min-height:58px} .flstat b{font-size:17px} .flstat span{font-size:12px} .flrow{grid-template-columns:36px minmax(0,1fr) auto;gap:6px 12px} .flsealed{text-align:right} .fllines{grid-column:1/-1} .flrow .linkbtn{min-height:36px} .flact{flex-basis:104px} .flact:empty{display:none} }
   .prfacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .prfacts span{display:flex;flex-direction:column;padding:4px 10px;border-radius:8px;background:var(--surface-2,#f4f4f1);line-height:1.25}
@@ -4546,7 +4546,8 @@ function flDialog(d){
   if(!el){ el = document.createElement("dialog"); el.id = "flDlg"; el.className = "prdlg"; document.body.appendChild(el);
     el.addEventListener("input", flDlgInput); el.addEventListener("submit", flSave);
     el.addEventListener("cancel", e => { if(FLD.busy) e.preventDefault(); });
-    el.addEventListener("click", e => { if(e.target.closest("[data-flclose]") && !FLD.busy) el.close(); }); }
+    el.addEventListener("click", e => { if(e.target.closest("[data-flclose]") && !FLD.busy) el.close(); const hit = e.target.closest("[data-flhit]"); if(hit && !FLD.busy) flHit(hit.dataset.flhit); });
+    el.addEventListener("keydown", e => { if(e.target.id !== "flFind" || e.key !== "Enter") return; e.preventDefault(); const hits = el.querySelectorAll("[data-flhit]"); if(hits.length === 1) hits[0].click(); }); }
   const inp = (k, label, val, extra) => '<label class="f">' + label + '<input name="' + k + '" value="' + esc(val) + '" ' + (extra || 'maxlength="40" required') + '></label>';
   const num = 'type="number" inputmode="decimal" step="0.1" required ', s = FL.spools.find(x => x.id === d.id), note = inp("note", "Note (optional)", "", 'maxlength="200"');
   let title, body, btn;
@@ -4554,8 +4555,8 @@ function flDialog(d){
     const need = flNeed(d.ref), first = a => a.sort((x, y) => need.some(n => flBase(n) === flBase(y.material)) - need.some(n => flBase(n) === flBase(x.material)));
     const spools = first(FL.spools.filter(x => x.left > 0)), sealed = first(flGroups().filter(x => x.code && x.sealed > 0)), orders = PR.orders.filter(o => !["New", "Cancelled"].includes(o.status) || o.ref === d.ref);
     title = "Use grams"; btn = "Deduct";
-    body = '<label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + (spools.length ? '<optgroup label="Opened spools">' : '') + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + x.material + " " + x.colour + " · " + flG(x.left)) + '</option>').join("") + (spools.length ? '</optgroup>' : '') +
-      '<optgroup label="Filament library (full spools)">' + sealed.map(x => '<option value="+' + esc(x.code) + '">' + esc([x.brand, x.material, x.colour].join(" ") + " · " + x.sealed + " × " + flG(x.full)) + '</option>').join("") + '</optgroup><option value="+">+ Add a spool that is not listed</option></select></label>' +
+    body = '<label class="f">Find the filament<input type="search" id="flFind" placeholder="Type a colour, brand or material" autocomplete="off" enterkeyhint="search"></label><div id="flHits" class="flhits" role="status"></div><label class="f">Spool<select name="id" required><option value="">Choose the spool...</option>' + (spools.length ? '<optgroup label="Opened spools">' : '') + spools.map(x => '<option value="' + esc(x.id) + '"' + (x.id === d.id ? ' selected' : '') + '>' + esc(x.id + " · " + [x.brand, x.material, x.colour].join(" ") + " · " + flG(x.left)) + '</option>').join("") + (spools.length ? '</optgroup>' : '') +
+      '<optgroup label="Filament library (full spools)">' + sealed.map(x => '<option value="+' + esc(x.code) + '">' + esc([x.brand, x.material, x.colour].join(" ") + " · " + x.sealed + " sealed, " + flG(x.full) + " each") + '</option>').join("") + '</optgroup><option value="+">+ Add a spool that is not listed</option></select></label>' +
       '<label class="f">Print order<select name="ref"><option value="">No order (test print, failed print...)</option>' + orders.map(o => '<option value="' + esc(o.ref) + '"' + (o.ref === d.ref ? ' selected' : '') + '>' + esc(o.ref + " · " + o.name) + '</option>').join("") + '</select></label>' +
       '<div id="flParts"></div>' + inp("grams", "Grams to deduct", d.grams || "", num + 'min="0.1"') + note;
   } else if(d.kind === "set"){
@@ -4578,6 +4579,22 @@ function flDialog(d){
   flInfo(); if(!el.open) el.showModal();
 }
 const flForm = () => document.querySelector("#flDlg form");
+// Search over the Spool list: every typed word must match. Tapping a result chooses it in the list.
+function flFindShow(){
+  const words = document.getElementById("flFind").value.trim().toLowerCase().split(/\s+/).filter(Boolean), btn = (v, t) => '<button type="button" data-flhit="' + esc(v) + '">' + esc(t) + '</button>';
+  const hits = [...flForm().elements.id.options].filter(o => o.value && o.value !== "+" && words.every(w => (o.text + " " + o.value).toLowerCase().includes(w)));
+  document.getElementById("flHits").innerHTML = !words.length ? "" : hits.length ? hits.slice(0, 8).map(o => btn(o.value, o.text)).join("") + (hits.length > 8 ? '<small>' + (hits.length - 8) + ' more. Type more words to narrow it down.</small>' : '')
+    : '<small>No open or sealed spool matches.</small>' + btn("+", "+ Add a spool that is not listed");
+}
+function flHit(v){ const s = flForm().elements.id; document.getElementById("flFind").value = ""; flFindShow(); s.value = v; s.dispatchEvent(new Event("input", { bubbles: true })); if(s.isConnected) s.focus(); }
+// Inventory and the rack scan: filament taken for our own printing is opened in the library in the same save.
+const flAsksOpen = (code, ch) => flOk() && /^FIL-/.test(code || "") && /^(Own use|Printing job)/i.test(ch || "");
+const flOpenTick = (id, off) => '<label class="flcheck"><input type="checkbox" id="' + id + '"' + (off ? '' : ' checked') + '> Opened for printing: add it to the Filament Library</label>';
+async function flOpenFrom(code, note, after){ // returns what went wrong, or ""
+  await loadFilament(); if(FL.err || !FL.loaded) return FL.err || "Could not load the Filament Library. Try again.";
+  if(!flGroups().some(g => g.code === code)) return code + " is not in the Filament Library.";
+  flDialog({ kind: "open", code, after }); flForm().note.value = note || ""; return "";
+}
 // The chosen spool. "+CODE" is a full one from the library: it is opened (1 off Stock) in the same save.
 function flPick(v){
   const g = v[0] === "+" && flGroups().find(x => x.code && x.code === v.slice(1));
@@ -4599,6 +4616,7 @@ function flFillGrams(){
   FLD.exact = all; f.grams.value = n >= 0.5 ? Math.round(n) : "";
 }
 function flDlgInput(e){
+  if(e.target.id === "flFind") return flFindShow();
   const f = flForm(), k = e.target.name;
   if(k === "grams") FLD.typed = true;
   if(FLD.kind === "use" && k === "id" && f.elements.id.value === "+") return flDialog({ kind: "open", code: "", back: { ref: f.ref.value, grams: f.grams.value, typed: FLD.typed || !!f.querySelector("[name=part]:checked") } });
@@ -4653,7 +4671,7 @@ async function flSave(e){
     }
     const out = await callSheet(Object.assign(v, { action: { use: "filamentUse", set: "filamentSet", size: "filamentSize", open: "filamentOpen" }[FLD.kind], saveId: FLD.saveId }));
     const had = FL.spools.map(x => x.id);
-    if(out.result === "success"){ flSaves++; flTake(out); if(FLD.kind === "open") RS.loaded = false; document.getElementById("flDlg").close(); toast("Saved."); renderDash();
+    if(out.result === "success"){ flSaves++; flTake(out); if(FLD.kind === "open") RS.loaded = false; document.getElementById("flDlg").close(); toast("Saved."); renderDash(); if(FLD.after) FLD.after();
       if(FLD.back){ const made = FL.spools.find(x => !had.includes(x.id)); flDialog(Object.assign({ kind: "use", id: made ? made.id : "" }, FLD.back)); return; } }
     else if(isAuthMsg(out.message)){ document.getElementById("flDlg").close(); lock(authText(out.message, ".")); }
     else msg = out.message || "Not saved.";
@@ -6709,7 +6727,7 @@ function rsCatForm(s){
 const rsCatName = s => (RS_CATS.find(c => c[0] === rsGroupOf(s)) || [, String(s.category || "")])[1];
 const RS_OTHER = "Other brands";
 const rsBrandOf = s => String(s.brand || "").trim() || rsBrandAuto(s); // a brand set on the item wins
-const RS_BRANDS = [["Bambu Lab", /\bbambu\b|cyberbrick/i], ["Panda", /\bpanda\b/i], ["Creality", /creality/i], ["Soleyin", /soleyin/i], ["Layer By Layer", /layer by layer/i]];
+const RS_BRANDS = [["Bambu Lab", /\bbambu\b|cyberbrick/i], ["Panda", /\bpanda\b/i], ["Creality", /creality/i], ["Soleyin", /soleyin/i], ["Layer By Layer", /layer by layer/i], ["Butterfly 3D", /butterfly 3d/i]];
 const rsBrandAuto = s => /\(for bambu( lab)?\)/i.test(s.name) ? RS_OTHER : ((RS_BRANDS.find(([, re]) => re.test(s.name)) || [RS_OTHER])[0]);
 // ----- Storage boxes (e.g. "3C" = shelf 3, box C) -----
 // Shelf by part type. Shelf 1 (toolhead) gives each part type + printer series its own box (hotends for H2/P2S/X2D,
@@ -7285,6 +7303,7 @@ function renderRs(){
     (rsOut.kind === "out" && /^Repair/.test(rsOut.channel || "") && rsHas("jobParts") ? '<label class="f">Which job?<select data-rso="job"><option value="">Choose the job...</option>' +
       rsJobOptions() +
       '</select><small class="rsjobhint">' + (PAST_JOBS.some(j => j.quoteNo === rsOut.job) && !JOBS.some(j => j.quoteNo === rsOut.job) ? 'Past job: taken off stock now and logged against this job. Its saved service report is not changed.' : 'Taken off stock now. The job\'s service report lists it and won\'t take it off again.') + (rsHas("pastJobs") ? '' : ' Past jobs show here after the Apps Script update (v10).') + '</small></label>' : '') +
+    (rsOut.kind === "out" && flAsksOpen(s.code, rsOut.channel) ? flOpenTick("rsToLib", rsOut.noLib) : '') +
     '<label class="f">Note / order no. (optional)<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. Shopee order 2610xxxx"></label>' +
     '<p class="rsafter" id="rsAfter">' + rsAfterHtml(s) + '</p>' +
     '<div class="hoactions"><button type="button" class="primary" id="rsMove" style="grid-column:1 / -1">' + (rsOut.kind === "count" ? "Save count" : "Take off stock") + '</button></div>' +
@@ -7524,6 +7543,7 @@ const rsPane = document.getElementById("rsPane");
 rsPane.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.rspick !== undefined){ rsPick.q = t.value; const ul = document.getElementById("rsPickList"); if(ul) ul.innerHTML = rsPickList(+t.dataset.rspick); return; }
+  if(t.id === "rsToLib"){ rsOut.noLib = !t.checked; return; }
   if(t.id === "rsNewName"){ rsOut.newName = t.value; return; }
   if(t.id === "rsCostNew"){ rsOut.costNew = t.value; return; }
   if(t.id === "rsNewCode"){ rsOut.newCode = t.value; const s = stockOf(rsOut.code), h = document.getElementById("rsRecodeHint"); if(s && h) h.innerHTML = rsRecodeHint(s); return; }
@@ -7776,6 +7796,13 @@ rsPane.addEventListener("click", async e => {
     if(rsOut.kind === "out" && qn > held && !confirm("Only " + held + " in stock. Take off " + qn + " anyway? Stock will go below zero.")) return;
     b.disabled = true;
     try{
+      if(rsOut.kind === "out" && flAsksOpen(rsOut.code, rsOut.channel) && !rsOut.noLib){
+        if(qn !== 1){ rsStatus2("err", "Open one spool at a time: set How many to 1, or untick Opened for printing."); return; }
+        const code = rsOut.code, bad = await flOpenFrom(code, rsOut.note, async () => {
+          rsOut = { code, kind: "out", qty: 1, channel: "", note: "", priceOpen: rsOut.priceOpen }; await loadStock(); const s = stockOf(code) || {};
+          rsStatus2("ok", (s.name || code) + ": " + rsQty(s) + " left. The open spool is in the Filament Library."); });
+        rsStatus2(bad ? "err" : "", bad ? "NOT saved: " + bad : ""); return;
+      }
       const forJob = rsOut.kind === "out" && /^Repair/.test(rsOut.channel) ? rsOut.job || "" : "";
       const tookQty = Number(rsOut.qty) || 1, tookCode = rsOut.code;
       const out = await rsCall({ action: "stockMove", kind: rsOut.kind, code: rsOut.code, qty: rsOut.qty, channel: rsOut.channel, note: rsOut.note, by: rs.by, jobNo: forJob });
@@ -8004,6 +8031,7 @@ function qtRender(){
       '<h2>Repair job</h2><div class="qtlist">' + (jobs.length ? jobs.map(j => chip("job:" + j.quoteNo, (j.name || j.quoteNo) + (j.model ? " · " + j.model : ""), j.quoteNo)).join("") : '<p class="qthint">No open jobs.</p>') + '</div>' +
       (ch.sale.length ? '<h2>Sale</h2><div class="qtgrid">' + ch.sale.map(c => chip("ch:" + c, c)).join("") + '</div>' : '') +
       (ch.other.length ? '<h2>Other</h2><div class="qtgrid">' + ch.other.map(c => chip("ch:" + c, c)).join("") + '</div>' : '') +
+      (qt.why.startsWith("ch:") && flAsksOpen(item.code, qt.why.slice(3)) ? flOpenTick("qtToLib", qt.noLib) : '') +
       '<p class="qtsum">' + (qt.why ? 'Takes <b>' + qt.qty + '</b> off (' + held + ' → <b>' + (held - qt.qty) + '</b>) for <b>' + esc(qtWhyLabel(qt.why)) + '</b>.' : "Pick what it's for.") + '</p>' +
       (qt.msg ? '<p class="qterr">' + esc(qt.msg) + '</p>' : '') +
       '<button class="qtgo" data-qt="go"' + (qt.why && !qt.busy ? '' : ' disabled') + '>' + (qt.busy ? "Saving…" : "Take " + qt.qty + " out") + '</button>';
@@ -8027,6 +8055,7 @@ function qtResults(){
     '</div>' + (hits.length > 30 ? '<p class="qthint">' + (hits.length - 30) + ' more: type more words to narrow it down.</p>' : '');
 }
 function qtTyped(e){
+  if(qt && e.target.id === "qtToLib") qt.noLib = !e.target.checked;
   if(!qt || e.target.id !== "qtFind") return;
   qt.find = e.target.value;
   const res = document.getElementById("qtRes"), rack = document.getElementById("qtRackWrap");
@@ -8039,7 +8068,7 @@ async function qtClick(e){
   if(a === "close"){ qtClose(); return; }
   if(a === "back"){ qt.screen = qt.screen === "why" ? qt.from : "rack"; qt.msg = ""; qtRender(); return; }
   if(b.dataset.qtbin){ qt.bin = b.dataset.qtbin; qt.screen = "bin"; qtRender(); window.scrollTo(0, 0); return; }
-  if(b.dataset.qtcode){ qt.from = qt.screen === "bin" ? "bin" : "rack"; if(qt.from === "rack") qt.bin = qtLoc(stockOf(b.dataset.qtcode) || {}); qt.code = b.dataset.qtcode; qt.qty = 1; qt.why = qt.last; qt.msg = ""; qt.xero = ""; qt.screen = "why"; qtRender(); window.scrollTo(0, 0); return; }
+  if(b.dataset.qtcode){ qt.from = qt.screen === "bin" ? "bin" : "rack"; if(qt.from === "rack") qt.bin = qtLoc(stockOf(b.dataset.qtcode) || {}); qt.code = b.dataset.qtcode; qt.qty = 1; qt.noLib = false; qt.why = qt.last; qt.msg = ""; qt.xero = ""; qt.screen = "why"; qtRender(); window.scrollTo(0, 0); return; }
   if(b.dataset.qtwhy){ qt.why = b.dataset.qtwhy; qtRender(); return; }
   if(a === "minus"){ qt.qty = Math.max(1, qt.qty - 1); qtRender(); return; }
   if(a === "plus"){ qt.qty = Math.min(Math.max(1, rsQty(item)), qt.qty + 1); qtRender(); return; }
@@ -8048,6 +8077,12 @@ async function qtClick(e){
   if(a === "go" && item && qt.why && !qt.busy){
     const isJob = qt.why.startsWith("job:"), jobNo = isJob ? qt.why.slice(4) : "";
     const channel = isJob ? ((RS.channels || []).find(c => /^Repair/i.test(c)) || "Repair job") : qt.why.slice(3);
+    if(!isJob && flAsksOpen(item.code, channel) && !qt.noLib){
+      if(qt.qty !== 1){ qt.msg = "Open one spool at a time: set How many to 1, or untick Opened for printing."; qtRender(); return; }
+      qt.busy = true; qt.msg = ""; qtRender();
+      const bad = await flOpenFrom(item.code, "Rack scan" + (qt.bin ? " · bin " + qt.bin : " · search"), async () => { if(!qt) return; qt.xero = ""; qt.last = qt.why; await loadStock(); if(qt){ qt.screen = "done"; qtRender(); } });
+      if(qt){ qt.busy = false; if(bad) qt.msg = "NOT saved: " + bad; qtRender(); } return;
+    }
     qt.busy = true; qt.msg = ""; qtRender();
     try{
       const out = await rsCall({ action: "stockMove", kind: "out", code: item.code, qty: qt.qty, channel, note: "Rack scan" + (qt.bin ? " · bin " + qt.bin : " · search"), by: rs.by || ME(), jobNo });
