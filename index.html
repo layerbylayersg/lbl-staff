@@ -5721,7 +5721,7 @@ function renderEx(){
     '<div class="exgrid"><div class="stage"><h2>Add an expense</h2>' +
     (!f.images.length ? '<label class="rsdrop"><span class="rsdropicon" aria-hidden="true">📷</span><b>Add receipt or payment screenshot</b><span>Photos or PDF. The site fills in the rest</span>' + add + '</label>'
       : '<div class="photos">' + f.images.map((d, i) => '<div class="ph">' + (rsIsPdf(d) ? '<span class="phpdf" role="img" aria-label="Receipt PDF ' + (i + 1) + '">📄<small>PDF</small></span>' : '<img src="' + d + '" alt="Receipt photo ' + (i + 1) + '">') + '<button type="button" data-eximgdel="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></div>').join("") + '<label class="addph">📷 Add more' + add + '</label></div>' +
-        '<button type="button" class="mini exread" id="exRead"' + dis + '>🔍 Read receipt</button>') +
+        '<button type="button" class="mini exread" id="exRead"' + dis + '>🔍 Read again</button>') +
     '<form id="exForm" class="exform"><label class="f">Date<input type="date" name="date" max="' + clToday() + '" value="' + esc(f.date) + '"></label>' +
       '<label class="f">Amount paid (SGD)<input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" value="' + esc(f.amount) + '" placeholder="e.g. 18.50"></label>' +
       '<label class="f span2">What you bought<input name="what" maxlength="200" value="' + esc(f.what) + '" placeholder="e.g. Hex key set"></label>' +
@@ -5743,16 +5743,37 @@ function exHint(){
   el.textContent = (f.category === EX_STOCK ? "Only for stock you already saved in Inventory. This does not change the stock count. " : "") +
     (!f.paidBy ? "" : EX.banks.includes(f.paidBy) ? "Goes to Xero now as a " + f.paidBy + " payment, with the receipt. When the bank line arrives in Xero, match it to this one. Enter the exact SGD charged." : "Goes to Xero as " + f.paidBy + "'s claim (a draft bill), with the receipt. Nothing is paid until someone approves it.");
 }
-async function exScan(){
+// Suggested category: what this seller was filed under last time, else a word in the seller or item. "" = no idea, so the person chooses.
+const EX_WORDS = [
+  ["Parking, car rental, ERP", /\b(parking|car ?park|erp|getgo|bluesg|tribecar|car rental)\b/i],
+  ["Advertising", /\b(advert\w*|ads?|meta platforms|facebook|tiktok)\b/i],
+  ["Subscriptions and software", /\b(subscription|canva|anthropic|claude|openai|chatgpt|google (one|workspace)|shopify|xero|software|licen[cs]e|hosting|domain|github|microsoft)\b/i],
+  ["Phone and internet", /\b(singtel|starhub|m1|giga|simba|broadband|mobile plan)\b/i],
+  ["Packaging and courier", /\b(courier|ninja ?van|j&t|singpost|lalamove|grabexpress|bubble wrap|cartons?|mailers?|packaging|packing)\b/i],
+  ["Meals and entertainment", /\b(restaurant|cafe|coffee|food\w*|grabfood|kopitiam|meals?|lunch|dinner)\b/i],
+  ["Repairs and maintenance", /\b(repairs?|servicing|aircon)\b/i],
+  ["Tools and small equipment", /\b(hex|allen|screwdrivers?|pliers?|tweezers|calipers?|drill\w*|solder\w*|multimeter|tools?|toolkit|cutters?|wrench|spanner|trolley)\b/i],
+  ["Workshop and office equipment", /\b(tables?|shelf|shelves|racks?|chairs?|cabinet|monitor)\b/i],
+  ["Office supplies", /\b(stationery|a4|pens?|markers?|toner|ink|stapler|notebook)\b/i]
+];
+function exGuess(f){
+  const who = f.merchant.trim().toLowerCase(), was = who && EX.list.find(x => x.xero !== "Removed" && !x.po && x.category !== EX_STOCK && x.merchant.trim().toLowerCase() === who);
+  const hit = was ? was.category : (EX_WORDS.find(w => w[1].test(f.what + " " + f.merchant)) || [""])[0];
+  return EX.categories.includes(hit) ? hit : "";
+}
+// auto = ran by itself after adding the first photo: only fills boxes that are still empty, so nothing typed is lost.
+async function exScan(auto){
   const f = EX.form; if(EX.busy || !f.images.length) return;
   if(exSize(f.images) > 18 * 1048576){ EX.msg = { k: "err", t: "These files are too large together. Remove one and try again." }; renderEx(); return; }
   const out = await exCall({ action: "restockScan", images: exFiles(f.images) }, "Reading the receipt...");
   if(out){
     const r = out.receipt;
-    if(r.merchant) f.merchant = r.merchant; if(RS_PLATFORMS.includes(r.platform)) f.platform = r.platform; if(r.date && r.date <= clToday()) f.date = r.date;
-    f.what = (r.items || []).map(i => i.name || i.raw).filter(Boolean).join(", ").slice(0, 200) || f.what;
-    if(r.paidSGD > 0) f.amount = r.paidSGD;
-    EX.msg = { k: "ok", t: r.paidSGD > 0 ? "Read. Check every box against the receipt, then choose the category and who paid." : "Read, but there is no SGD total on it. Enter the SGD you paid." };
+    const free = (k, d) => !auto || f[k] === d, kept = auto && f.amount !== "";
+    if(r.merchant && free("merchant", "")) f.merchant = r.merchant; if(RS_PLATFORMS.includes(r.platform) && free("platform", "Local shop")) f.platform = r.platform; if(r.date && r.date <= clToday() && free("date", clToday())) f.date = r.date;
+    const what = (r.items || []).map(i => i.name || i.raw).filter(Boolean).join(", ").slice(0, 200); if(what && free("what", "")) f.what = what;
+    if(r.paidSGD > 0 && !kept) f.amount = r.paidSGD;
+    const guess = f.category ? "" : exGuess(f); if(guess) f.category = guess;
+    EX.msg = { k: "ok", t: (r.paidSGD > 0 || kept ? "Read. Check every box against the receipt." : "Read, but there is no SGD total on it. Enter the SGD you paid.") + (guess ? " The category is a suggestion." : f.category ? "" : " Choose the category.") + (f.paidBy ? " Check who paid." : " Choose who paid.") };
   } else if(EX.msg) EX.msg.t = EX.msg.t.replace("NOT saved: ", "");
   renderEx();
 }
@@ -5784,7 +5805,7 @@ exPane.addEventListener("submit", e => { e.preventDefault(); exSave(); });
 exPane.addEventListener("input", e => { if(e.target.form && e.target.form.id === "exForm" && e.target.name){ EX.form[e.target.name] = e.target.value; exHint(); } });
 exPane.addEventListener("change", async e => {
   const t = e.target;
-  if(t.dataset.exfile){ const files = [...t.files]; t.value = ""; await rsAddImages(files, EX.form.images); renderEx(); }
+  if(t.dataset.exfile){ const files = [...t.files]; t.value = ""; const first = !EX.form.images.length; await rsAddImages(files, EX.form.images); renderEx(); if(first) exScan(true); }
   if(t.dataset.exlate){ const id = t.dataset.exlate, imgs = []; await rsAddImages([...t.files], imgs); if(imgs.length && await exCall({ action: "expenseFix", id, images: exFiles(imgs) }, "Saving the receipt...")) toast("Receipt added."); renderEx(); }
 });
 exPane.addEventListener("click", async e => {
@@ -5792,7 +5813,7 @@ exPane.addEventListener("click", async e => {
   if(d.exview){ EX.view = d.exview; renderEx(); }
   if(d.exload) loadExpenses();
   if(d.eximgdel !== undefined){ EX.form.images.splice(Number(d.eximgdel), 1); renderEx(); }
-  if(b.id === "exRead") exScan();
+  if(b.id === "exRead") exScan(false);
   if(d.exfix){ await exCall({ action: "expenseFix", id: d.exfix }, "Trying Xero again..."); renderEx(); }
   if(d.exretry){ if(await exCall(EX.late, "Saving...")) EX.late = null; renderEx(); }
   if(d.exdel){ const x = EX.list.find(i => i.id === d.exdel);
