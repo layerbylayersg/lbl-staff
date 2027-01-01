@@ -735,6 +735,19 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   body.mode-as .layout,body.mode-as .mobiletabs,body.mode-as #saveStatus,body.mode-as #hoView,body.mode-as #clView,body.mode-as #rsView,body.mode-as #stView,body.mode-as #dashView,body.mode-as #plView,body.mode-as #bbView,body.locked #asView{display:none!important}
   .aslist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px} .aslist li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)} .ashead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between} .ashead small{display:block;color:var(--ink-2)} .ashead .amt{white-space:nowrap} .aslist details{margin-top:6px;font-size:13.5px;color:var(--ink-2)} .aslist summary{cursor:pointer;color:var(--green-ink)}
   #pmView{display:none}
+  #exView{display:none}
+  body.mode-ex #exView{display:block} body.mode-ex #exPane{max-width:1280px}
+  body.mode-ex .layout,body.mode-ex .mobiletabs,body.mode-ex #saveStatus,body.mode-ex #hoView,body.mode-ex #clView,body.mode-ex #rsView,body.mode-ex #stView,body.mode-ex #dashView,body.mode-ex #plView,body.mode-ex #bbView,body.mode-ex #asView,body.mode-ex #pmView,body.locked #exView{display:none!important}
+  .exgrid{display:grid;gap:16px;align-items:start} @media (min-width:1000px){ .exgrid{grid-template-columns:minmax(0,400px) minmax(0,1fr)} }
+  .exform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px} .exform .span2{grid-column:1/-1} .exform .hint{margin:0} .exform .hint:empty{display:none} .exform .primary{height:44px;border:0;border-radius:10px} .exread{width:100%;height:42px;margin-top:10px}
+  .exsums{display:flex;flex-wrap:wrap;gap:6px 28px;margin:14px 0 6px} .exsums b{display:block;font-size:20px} .exsums span{font-size:12.5px;color:var(--muted)}
+  .exlist{list-style:none;margin:0;padding:0} .exrow{display:grid;grid-template-columns:52px minmax(0,1fr) 76px 92px;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .exrow small{display:block;font-size:12.5px;color:var(--muted);font-weight:400} .exdate{font-size:13px;color:var(--muted)} .exwhat b{font-weight:600;overflow-wrap:anywhere} .exwho{font-size:13.5px} .examt{text-align:right}
+  .exmeta{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:13px} .exmeta .linkbtn{width:auto;min-height:32px;padding:0;font-size:13px} .exadd{position:relative;display:inline-flex;align-items:center;cursor:pointer} .exadd input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%} .exadd:focus-within{outline:2px solid var(--green-600)}
+  .exrow.gone .exwhat b,.exrow.gone .examt{text-decoration:line-through;color:var(--muted)} .exlate{margin-bottom:14px}
+  @media (max-width:560px){ .exrow{grid-template-columns:48px minmax(0,1fr) auto} .exwho{display:none} .exmeta{grid-column:1/-1} .exmeta .linkbtn{min-height:40px} }
+
+  .exlinks{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:14px 0 0;font-size:13.5px} .exlinks a{padding:10px 0;color:var(--green-700)}
   body.mode-pm #pmView{display:block}
   body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
   .pmcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em}
@@ -1225,6 +1238,7 @@ body.locked #qtView{display:none}
     <button type="button" id="modePrint" aria-pressed="false"><span class="lg">3D printing</span><span class="sm">Prints</span><i class="mcount" id="prCount" hidden></i></button>
     <button type="button" id="modeCl" class="after" aria-pressed="false">Petrol</button>
     <button type="button" id="modeRs" aria-pressed="false">Inventory</button>
+    <button type="button" id="modeEx" aria-pressed="false" hidden>Expenses</button>
     <button type="button" id="modeAs" aria-pressed="false">Assets</button>
     <button type="button" id="modePl" aria-pressed="false">Plans</button>
     <button type="button" id="modeBb" aria-pressed="false">Buyback</button>
@@ -1267,6 +1281,7 @@ body.locked #qtView{display:none}
 <main id="clView"><div class="howrap" id="clPane"></div></main>
 <main id="rsView"><div class="howrap" id="rsPane"></div></main>
 <main id="stView"><div class="howrap" id="stPane"></div></main>
+<main id="exView"><div class="howrap" id="exPane"></div></main>
 <main id="asView"><div class="howrap" id="asPane"></div></main>
 <main id="plView"><div class="howrap" id="plPane"></div></main>
 <main id="bbView"><div class="howrap" id="bbPane"></div></main>
@@ -1494,6 +1509,7 @@ function lock(msg, forget){
   try{ localStorage.removeItem(PIN_KEY); }catch(e){}
   document.body.classList.add("locked");
   ["acctDlg","syncDlg","mailDlg"].forEach(id => { const d = document.getElementById(id); if(d && d.open) d.close(); });
+  if(typeof EX === "object" && forget !== false){ EX.list = []; EX.loaded = false; EX.form = null; EX.late = null; EX.msg = null; }
   if(typeof ST === "object"){ ST.list = []; ST.code = null; }
   if(typeof PL === "object"){ PL.list = []; PL.loaded = false; PL.open = ""; PL.form = null; }
   if(typeof setPeek === "function") setPeek(false); // never leave the password showing
@@ -1526,6 +1542,7 @@ function showWho(){
   const ops = document.getElementById("modeOps"); if(ops) ops.hidden = true; // Operations is Home now
   document.body.classList.toggle("adminbar", isAdmin()); // admins: job screens under the MDR menu // Operations: admins only
   ["modeRs", "modeAs", "modePl", "modeBb", "modePm"].forEach(id => { const b = document.getElementById(id); if(b) b.hidden = !isAdmin(); });
+  document.getElementById("modeEx").hidden = !(isAdmin() && SESSION && SESSION.api >= 13); // needs the script with Expenses.gs
   const hb = document.getElementById("modeDash"); if(hb) hb.textContent = isAdmin() ? "Home" : "My jobs";
   if(typeof TB_NAME !== "undefined" && TB_NAME) TB_NAME.dash = isAdmin() ? "Home" : "My jobs";
   const tb = document.getElementById("barTech");
@@ -3690,6 +3707,8 @@ function setMode(m){
   document.getElementById("modeReq").setAttribute("aria-pressed", String(m === "requests"));
   document.body.classList.toggle("mode-rs", m === "restock");
   document.body.classList.toggle("mode-st", m === "staff");
+  document.body.classList.toggle("mode-ex", m === "expenses");
+  document.getElementById("modeEx").setAttribute("aria-pressed", String(m === "expenses"));
   document.body.classList.toggle("mode-as", m === "assets");
   document.getElementById("modeAs").setAttribute("aria-pressed", String(m === "assets"));
   document.body.classList.toggle("mode-pl", m === "plans");
@@ -3709,12 +3728,13 @@ function setMode(m){
     clFromCache();
     renderCl(); loadClaims();
   }
-  if(m === "restock"){ renderRs(); loadStock(); }
+  if(m === "restock"){ renderRs(); loadStock(); if(exOk() && !EX.loaded) loadExpenses().then(() => { if(TB_MODE === "restock") renderRs(); }); }
   if(m === "dash"){ renderDash(); loadRequests(); refreshJobsQuietly(); }
   if(m === "ops"){ clFromCache(); renderDash(); loadClaims(); loadDash(); loadRequests(); loadPrints(); }
   if(m === "requests"){ renderDash(); loadRequests(); }
   if(m === "print"){ renderDash(); loadPrints(); loadFilament(); }
   if(m === "staff"){ renderSt(); loadStaffList(); }
+  if(m === "expenses"){ renderEx(); loadExpenses(); }
   if(m === "buyback"){ renderBb(); loadBb(); }
   if(m === "promos"){ renderPm(); loadPm(); }
   if(m === "assets"){ renderAs(); loadAssets(); }
@@ -3755,6 +3775,7 @@ document.getElementById("modePrint").addEventListener("click", () => setMode("pr
 })();
 // ---------- phone bottom tab bar: 4 tabs + More. Admins: Home, Requests, Inventory, Ops. Others: Home, Requests, Petrol, Plans.
 var TB_ICON = {
+  expenses: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   dash: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   requests: '<path d="M4 4h16v12H15l-3 3-3-3H4z"/><path d="M8 9h8M8 12h5"/>',
   restock: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
@@ -3770,14 +3791,14 @@ var TB_ICON = {
   staff: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>'
 };
-var TB_NAME = { print: "Prints", dash: "Home", requests: "Jobs", restock: "Inventory", ops: "Ops", claim: "Petrol", plans: "Plans", assets: "Assets",
+var TB_NAME = { print: "Prints", dash: "Home", requests: "Jobs", restock: "Inventory", ops: "Ops", claim: "Petrol", expenses: "Expenses", plans: "Plans", assets: "Assets",
   buyback: "Buyback", promos: "Promos", handover: "Receive", report: "Report", takeover: "Return", staff: "Staff" };
 var TB_MODE = TB_MODE || "report";
 function tbIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TB_ICON[k] || "") + '</svg>'; }
 function tbSlots(){ return (isAdmin()) ? ["dash", "requests", "print", "restock"] : ["dash", "requests", "report", "print"]; }
 function tbMore(){
   const shown = tbSlots();
-  return { tools: (isAdmin() ? ["claim", "plans", "assets", "buyback", "promos"] : ["handover", "takeover", "claim"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
+  return { tools: (isAdmin() ? ["claim"].concat(exOk() ? ["expenses"] : [], ["plans", "assets", "buyback", "promos"]) : ["handover", "takeover", "claim"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
 }
 function renderTabbar(){
   const bar = document.getElementById("tabbar"); if(!bar || !TB_NAME) return;
@@ -5642,6 +5663,141 @@ async function bbPdf(u){
     doc.save(u.bbNo + " Buyback receipt.pdf");
   }catch(e){ bbStatus("err", "Could not make the PDF. Check the connection and try again."); }
 }
+// ---------- Expenses (admins): things bought that are not counted in Stock. Saving, Drive and Xero happen in Expenses.gs ----------
+const exOk = () => isAdmin() && SESSION && SESSION.api >= 13;
+const EX_STOCK = "Stock (already in Inventory)";
+function exBlank(){ return { saveId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), date: clToday(), merchant: "", platform: "Local shop", what: "", category: "", amount: "", paidBy: "", images: [] }; }
+let EX = { list: [], categories: [], payers: [], banks: [], links: [], loaded: false, loading: false, err: "", busy: false, msg: null, view: "this", form: null, late: null };
+const exSize = imgs => imgs.reduce((n, d) => n + d.length, 0);
+const exFiles = imgs => imgs.map(d => ({ base64: d.split(",")[1], mime: d.slice(5, d.indexOf(";")) }));
+function exTake(out){ EX.list = out.list; EX.categories = out.categories; EX.payers = out.payers; EX.banks = out.banks; EX.links = out.links || []; EX.loaded = true; EX.err = ""; }
+async function loadExpenses(){
+  if(EX.loading || !exOk()) return; EX.loading = true;
+  try{
+    const out = await callSheet({ action: "expenseData" });
+    if(out.result !== "success"){ if(isAuthMsg(out.message)) return lock(authText(out.message)); EX.err = out.message; } else exTake(out);
+  }catch(e){ EX.err = "Could not load the expenses. Check the connection and try again."; }
+  finally{ EX.loading = false; }
+  renderEx();
+}
+// One call to the script; the answer carries the fresh list. Returns null when it did not work (the message is on screen).
+async function exCall(body, busy){
+  EX.busy = true; EX.msg = { k: "busy", t: busy }; renderEx();
+  try{
+    const out = await callSheet(body);
+    if(out.result !== "success"){ if(isAuthMsg(out.message)){ lock(authText(out.message, ", then save again."), false); return null; } EX.msg = { k: "err", t: "NOT saved: " + out.message }; return null; }
+    if(out.list) exTake(out);
+    EX.msg = null; return out;
+  }catch(e){ EX.msg = { k: "err", t: "No connection. Your details are still here: try again. It won't be saved twice." }; return null; }
+  finally{ EX.busy = false; }
+}
+function exNote(x){
+  if(x.xero === "Removed") return '<span class="tag off">Removed</span>';
+  if(x.problem) return '<span class="tag warn">' + esc(x.problem) + '</span>';
+  return '<span class="tag ok">' + (x.xero === "Claim" ? "Claim" : "Payment") + ' in Xero, ' + (x.filed ? "receipt attached" : "no receipt") + '</span>';
+}
+function exRow(x){
+  const gone = x.xero === "Removed";
+  return '<li class="exrow' + (gone ? ' gone' : '') + '"><span class="exdate">' + new Date(x.date + "T00:00:00").toLocaleDateString("en-SG", { day: "numeric", month: "short" }) + '</span>' +
+    '<span class="exwhat"><b>' + esc(x.what) + '</b><small>' + esc(x.merchant) + ' · ' + esc(x.po ? "Stock purchase " + x.po : x.category) + '</small></span>' +
+    '<span class="exwho"><small>Paid by</small>' + esc(x.paidBy) + '</span><b class="examt">$' + money(x.amount) + '</b>' +
+    '<span class="exmeta">' + exNote(x) + x.receipts.map((u, i) => /^https:\/\/drive\.google\.com\//.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Receipt' + (x.receipts.length > 1 ? ' ' + (i + 1) : '') + '</a>' : '').join("") +
+      (gone ? '' : (x.receipts.length ? '' : '<label class="linkbtn exadd">Add receipt<input type="file" accept="image/*,application/pdf,.pdf" multiple data-exlate="' + esc(x.id) + '"></label>') +
+        (/Xero/.test(x.problem) ? '<button type="button" class="linkbtn" data-exfix="' + esc(x.id) + '">Try again</button>' : '') +
+        '<button type="button" class="linkbtn" data-exdel="' + esc(x.id) + '">Remove</button>') + '</span></li>';
+}
+function renderEx(){
+  const p = document.getElementById("exPane"); if(!p) return;
+  if(!exOk()){ p.innerHTML = '<div class="dashhead"><h1>Expenses</h1></div><div class="stage"><p class="hint">Shows after the Apps Script update.</p></div>'; return; }
+  const f = EX.form = EX.form || exBlank(), opt = (list, v) => list.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join("");
+  const ym = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() - n, 1).toLocaleDateString("en-CA").slice(0, 7); };
+  const claims = EX.view === "claims", month = claims || EX.view === "all" ? "" : ym(EX.view === "last" ? 1 : 0), list = EX.list.filter(x => x.date.startsWith(month) && (!claims || !EX.banks.includes(x.paidBy))), on = list.filter(x => x.xero !== "Removed");
+  const sum = a => '$' + money(a.reduce((n, x) => n + x.amount, 0)), stock = x => !!x.po || x.category === EX_STOCK;
+  const back = EX.payers.filter(n => !EX.banks.includes(n)).map(n => [n, on.filter(x => x.paidBy === n)]).filter(x => x[1].length);
+  const seg = (v, t) => '<button type="button" role="tab" data-exview="' + v + '" aria-selected="' + (EX.view === v) + '">' + t + '</button>';
+  const add = '<input type="file" accept="image/*,application/pdf,.pdf" multiple data-exfile="1">', dis = EX.busy ? " disabled" : "";
+  p.innerHTML = '<div class="dashhead"><h1>Expenses</h1><span>Things you don\'t count in stock. Filament, parts and items to sell go in Inventory.</span></div>' +
+    (EX.late ? '<div class="stage exlate"><b>Stock purchase ' + esc(EX.late.purchaseId) + ' is not recorded as an expense yet.</b> <button type="button" class="mini" data-exretry="1"' + dis + '>Try again</button></div>' : '') +
+    '<div class="exgrid"><div class="stage"><h2>Add an expense</h2>' +
+    (!f.images.length ? '<label class="rsdrop"><span class="rsdropicon" aria-hidden="true">📷</span><b>Add receipt or payment screenshot</b><span>Photos or PDF. The site fills in the rest</span>' + add + '</label>'
+      : '<div class="photos">' + f.images.map((d, i) => '<div class="ph">' + (rsIsPdf(d) ? '<span class="phpdf" role="img" aria-label="Receipt PDF ' + (i + 1) + '">📄<small>PDF</small></span>' : '<img src="' + d + '" alt="Receipt photo ' + (i + 1) + '">') + '<button type="button" data-eximgdel="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></div>').join("") + '<label class="addph">📷 Add more' + add + '</label></div>' +
+        '<button type="button" class="mini exread" id="exRead"' + dis + '>🔍 Read receipt</button>') +
+    '<form id="exForm" class="exform"><label class="f">Date<input type="date" name="date" max="' + clToday() + '" value="' + esc(f.date) + '"></label>' +
+      '<label class="f">Amount paid (SGD)<input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" value="' + esc(f.amount) + '" placeholder="e.g. 18.50"></label>' +
+      '<label class="f span2">What you bought<input name="what" maxlength="200" value="' + esc(f.what) + '" placeholder="e.g. Hex key set"></label>' +
+      '<label class="f">Shop or seller<input name="merchant" maxlength="80" value="' + esc(f.merchant) + '"></label>' +
+      '<label class="f">Platform<select name="platform">' + opt(RS_PLATFORMS, f.platform) + '</select></label>' +
+      '<label class="f">Category<select name="category"><option value="">Choose...</option>' + opt(EX.categories, f.category) + '</select></label>' +
+      '<label class="f">Who paid<select name="paidBy"><option value="">Choose...</option>' + opt(EX.payers, f.paidBy) + '</select></label>' +
+      '<p class="hint span2" id="exHint"></p>' +
+      '<button type="submit" class="btn primary span2"' + dis + '>Save expense</button></form>' +
+      '<p class="hostatus ' + (EX.msg ? EX.msg.k : '') + '" role="status">' + esc(EX.msg ? EX.msg.t : '') + '</p></div>' +
+    '<div class="stage"><div class="exhead"><div class="seg subseg" role="tablist" aria-label="Period">' + seg("this", "This month") + seg("last", "Last month") + seg("all", "All") + seg("claims", "Claims") + '</div></div>' +
+      '<div class="exsums"><div><b>' + sum(on.filter(x => !stock(x))) + '</b><span>Expenses</span></div><div><b>' + sum(on.filter(stock)) + '</b><span>Stock bought</span></div>' + back.map(x => '<div><b>' + sum(x[1]) + '</b><span>' + esc(x[0]) + '\'s claims</span></div>').join("") + '</div>' +
+      (EX.err ? '<p class="hostatus err" role="alert">' + esc(EX.err) + ' <button type="button" class="mini" data-exload="1">Try again</button></p>' : !EX.loaded ? '<p class="hint">Loading expenses…</p>' : list.length ? '<ul class="exlist">' + list.map(exRow).join("") + '</ul>' : '<p class="hint">Nothing here yet.</p>') +
+      (EX.links.length ? '<p class="exlinks"><span>Saved in:</span>' + EX.links.map(l => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + ' ↗</a>').join("") + '</p>' : '') + '</div></div>';
+  exHint();
+}
+function exHint(){
+  const el = document.getElementById("exHint"), f = EX.form; if(!el) return;
+  el.textContent = (f.category === EX_STOCK ? "Only for stock you already saved in Inventory. This does not change the stock count. " : "") +
+    (!f.paidBy ? "" : EX.banks.includes(f.paidBy) ? "Goes to Xero now as a " + f.paidBy + " payment, with the receipt. When the bank line arrives in Xero, match it to this one. Enter the exact SGD charged." : "Goes to Xero as " + f.paidBy + "'s claim (a draft bill), with the receipt. Nothing is paid until someone approves it.");
+}
+async function exScan(){
+  const f = EX.form; if(EX.busy || !f.images.length) return;
+  if(exSize(f.images) > 18 * 1048576){ EX.msg = { k: "err", t: "These files are too large together. Remove one and try again." }; renderEx(); return; }
+  const out = await exCall({ action: "restockScan", images: exFiles(f.images) }, "Reading the receipt...");
+  if(out){
+    const r = out.receipt;
+    if(r.merchant) f.merchant = r.merchant; if(RS_PLATFORMS.includes(r.platform)) f.platform = r.platform; if(r.date && r.date <= clToday()) f.date = r.date;
+    f.what = (r.items || []).map(i => i.name || i.raw).filter(Boolean).join(", ").slice(0, 200) || f.what;
+    if(r.paidSGD > 0) f.amount = r.paidSGD;
+    EX.msg = { k: "ok", t: r.paidSGD > 0 ? "Read. Check every box against the receipt, then choose the category and who paid." : "Read, but there is no SGD total on it. Enter the SGD you paid." };
+  } else if(EX.msg) EX.msg.t = EX.msg.t.replace("NOT saved: ", "");
+  renderEx();
+}
+async function exSave(){
+  const f = EX.form; if(EX.busy) return;
+  const miss = [!f.date && "date", !(Number(f.amount) > 0) && "amount", !f.what.trim() && "what you bought", !f.merchant.trim() && "shop or seller", !f.category && "category", !f.paidBy && "who paid"].filter(Boolean);
+  if(miss.length){ EX.msg = { k: "err", t: "Still needed: " + miss.join(", ") + "." }; renderEx(); return; }
+  if(exSize(f.images) > 18 * 1048576){ EX.msg = { k: "err", t: "These files are too large together. Remove one and try again." }; renderEx(); return; }
+  const twin = EX.list.find(x => x.xero !== "Removed" && x.date === f.date && x.amount === Math.round(Number(f.amount) * 100) / 100 && x.merchant.trim().toLowerCase() === f.merchant.trim().toLowerCase());
+  if(twin && !confirm("This looks already saved as " + twin.id + " (same date, seller and amount).\n\nSaving it again counts it twice. Save anyway?")) return;
+  if(!f.images.length && !confirm("There is no receipt. Save without one? You can add it later.")) return;
+  const out = await exCall(Object.assign({}, f, { action: "expenseSave", images: exFiles(f.images) }), "Saving...");
+  if(out){ const x = out.list.find(i => i.id === out.id); EX.form = Object.assign(exBlank(), { paidBy: f.paidBy }); EX.msg = { k: x && x.problem ? "err" : "ok", t: "Saved as " + out.id + "." + (x && x.problem ? " " + x.problem : x && x.xero === "Claim" ? " " + x.paidBy + "'s claim is in Xero." : " The payment is in Xero. Match it when the bank line arrives.") }; }
+  renderEx();
+}
+// A purchase saved on Inventory > Purchase: also an expense line, its receipt in Drive and, when a director paid, the draft bill. Kept for "Try again" when it fails.
+async function exFromPurchase(po, r, sgd){
+  const body = { action: "expenseSave", saveId: po, purchaseId: po, date: r.date, merchant: r.merchant, platform: r.platform, category: EX_STOCK, amount: sgd, paidBy: r.paidBy,
+    what: r.items.map(i => i.qty + " x " + i.name).join(", ").slice(0, 200), images: exFiles(r.images) };
+  EX.late = body;
+  const out = await exCall(body, "Saving...");
+  if(!out) return " The stock is saved, but not the expense. Open Expenses and tap Try again.";
+  EX.late = null; const x = out.list.find(i => i.id === out.id) || {};
+  return x.problem ? " Expense " + out.id + " needs attention: " + x.problem : " Expense " + out.id + " recorded" + (x.xero === "Claim" ? ", and " + x.paidBy + "'s claim is in Xero." : ", and the payment is in Xero.");
+}
+document.getElementById("modeEx").addEventListener("click", () => setMode("expenses"));
+const exPane = document.getElementById("exPane");
+exPane.addEventListener("submit", e => { e.preventDefault(); exSave(); });
+exPane.addEventListener("input", e => { if(e.target.form && e.target.form.id === "exForm" && e.target.name){ EX.form[e.target.name] = e.target.value; exHint(); } });
+exPane.addEventListener("change", async e => {
+  const t = e.target;
+  if(t.dataset.exfile){ const files = [...t.files]; t.value = ""; await rsAddImages(files, EX.form.images); renderEx(); }
+  if(t.dataset.exlate){ const id = t.dataset.exlate, imgs = []; await rsAddImages([...t.files], imgs); if(imgs.length && await exCall({ action: "expenseFix", id, images: exFiles(imgs) }, "Saving the receipt...")) toast("Receipt added."); renderEx(); }
+});
+exPane.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if(!b || EX.busy) return; const d = b.dataset;
+  if(d.exview){ EX.view = d.exview; renderEx(); }
+  if(d.exload) loadExpenses();
+  if(d.eximgdel !== undefined){ EX.form.images.splice(Number(d.eximgdel), 1); renderEx(); }
+  if(b.id === "exRead") exScan();
+  if(d.exfix){ await exCall({ action: "expenseFix", id: d.exfix }, "Trying Xero again..."); renderEx(); }
+  if(d.exretry){ if(await exCall(EX.late, "Saving...")) EX.late = null; renderEx(); }
+  if(d.exdel){ const x = EX.list.find(i => i.id === d.exdel);
+    if(x && confirm("Remove " + x.what + " ($" + money(x.amount) + ")?\n\n" + (x.xero ? "Its " + x.xero.toLowerCase() + " in Xero is deleted too. " : "") + "The receipt stays in Drive." + (x.po ? " The stock count does not change." : ""))){ await exCall({ action: "expenseRemove", id: x.id }, "Removing..."); renderEx(); } }
+});
 const bbPane = document.getElementById("bbPane");
 bbPane.addEventListener("input", e => {
   const t = e.target;
@@ -6942,19 +7098,21 @@ const RS_MAX_IMAGES = 15; // same limit as the script
 // Adds photos / screenshots to the receipt; nothing is read until "Read receipt" is pressed.
 const RS_MAX_PDF = 8 * 1048576; // keeps one scan request well under Google's size limit
 const rsIsPdf = d => /^data:application\/pdf/.test(d);
-async function rsAddImages(files){
-  const room = RS_MAX_IMAGES - rs.images.length;
+async function rsAddImages(files, to){ // to = another list of photos (Expenses)
+  const into = to || rs.images;
+  const room = RS_MAX_IMAGES - into.length;
   const list = Array.from(files || []);
   for(const f of list.slice(0, room)){
     if(f.type === "application/pdf" || /\.pdf$/i.test(f.name || "")){ // PDF receipts / invoices go as they are (the AI reads PDFs)
       if(f.size > RS_MAX_PDF){ toast(f.name + " is too large (max " + Math.round(RS_MAX_PDF / 1048576) + " MB). Screenshot the pages instead."); continue; }
-      try{ rs.images.push(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok("data:application/pdf;base64," + String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); })); }
+      try{ into.push(await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok("data:application/pdf;base64," + String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(f); })); }
       catch(e){ toast(f.name + " could not be read."); }
       continue;
     }
-    try{ rs.images.push(await shrinkPhoto(f)); }catch(e){ toast(f.name + " is not an image or PDF."); }
+    try{ into.push(await shrinkPhoto(f)); }catch(e){ toast(f.name + " is not an image or PDF."); }
   }
   if(list.length > room) toast("Up to " + RS_MAX_IMAGES + " photos per receipt.");
+  if(to) return;
   rsDirty = true; renderRs();
 }
 async function rsScan(){
@@ -7235,6 +7393,7 @@ function renderRs(){
         ${rs.merchantNew ? '<label class="f span2">New merchant name<input data-rs="merchant" value="' + esc(rs.merchant) + '" placeholder="Shop / seller name"></label>' : ""}
         <label class="f">Platform<select data-rs="platform">${opt(RS_PLATFORMS, rs.platform)}</select></label>
         <label class="f">Receipt currency<select data-rs="currency">${opt(RS_CURRENCIES.includes(rs.currency) ? RS_CURRENCIES : RS_CURRENCIES.concat([rs.currency]), rs.currency)}</select></label>
+        ${exOk() && !rs.costOnly && !rsDemo ? '<label class="f span2">Who paid<select data-rs="paidBy"><option value="">Choose...</option>' + opt(EX.payers, rs.paidBy) + '</select><small>Also records it under Expenses and sends the payment and receipt to Xero, with a copy in Drive. If a person paid, it goes in as their claim.</small></label>' : ''}
         ${rsHas("costOnly") ? '<label class="rscost span2' + (rs.costOnly ? ' on' : '') + '"><input type="checkbox" data-rscost="1"' + (rs.costOnly ? ' checked' : '') + '><span><b>Old receipt: record cost only</b><small>For stock you already counted. Items already in stock get their cost, and their qty stays the same. New items are added with their qty.</small></span></label>' : ''}
       </div>
     </div>
@@ -7519,7 +7678,7 @@ rsPane.addEventListener("click", async e => {
   if(b.dataset.rsrefresh){ RS.error = ""; b.disabled = true; b.textContent = "Loading..."; loadStock().finally(() => renderRs()); return; }
   if(b.id === "rsSave"){
     const c = rsCalc();
-    const missing = [!rs.merchant.trim() && "merchant", !rs.by && "entered by",
+    const missing = [!rs.merchant.trim() && "merchant", !rs.by && "entered by", exOk() && !rs.costOnly && !rsDemo && !rs.paidBy && "who paid",
       rs.items.some(it => !it.code || !it.name) && "an item code for every line",
       rs.items.some(it => !(Number(it.qty) > 0) || it.unitPrice === "") && "qty and price for every line",
       !c.sgd && "the SGD you paid"].filter(Boolean);
@@ -7545,12 +7704,14 @@ rsPane.addEventListener("click", async e => {
         if(isAuthMsg(out.message)){ lock(authText(out.message, ", then save again.")); return; }
         rsStatus("err", "NOT saved: " + out.message); return;
       }
+      const bought = exOk() && !rsDemo && !out.costOnly ? rs : null;
       const keepBy = rs.by, keepCost = rs.costOnly;
       rs = rsBlank(); rs.by = keepBy; rs.costOnly = keepCost; rsDirty = false; // next old receipt keeps the switch on
+      const exText = bought ? await exFromPurchase(out.purchaseId, bought, out.sgdTotal) : "";
       await loadStock();
       rsStatus("ok", "Saved as " + out.purchaseId + " ($" + money(out.sgdTotal) + "). " + (out.costOnly
         ? "Costs recorded" + (out.added ? "; " + out.added + " new item" + (out.added === 1 ? "" : "s") + " added to stock" : "; stock counts unchanged") + "."
-        : "Stock updated.") + (opened.length ? " New box" + (opened.length > 1 ? "es" : "") + " opened: " + opened.join(", ") + ". Print a label for " + (opened.length > 1 ? "them" : "it") + "." : ""));
+        : "Stock updated.") + (opened.length ? " New box" + (opened.length > 1 ? "es" : "") + " opened: " + opened.join(", ") + ". Print a label for " + (opened.length > 1 ? "them" : "it") + "." : "") + exText);
     }catch(err){ rsStatus("err", "NOT saved: no connection? Try again."); }
     finally{ const s = document.getElementById("rsSave"); if(s){ s.disabled = false; s.textContent = rs.costOnly ? "Save cost" : "Save & add to stock"; } } // redrawn with the item count on the next render
     return;
