@@ -4493,13 +4493,24 @@ function filamentHtml(){
     (FL.moves.length ? '<details class="flmoves"><summary>Recent changes</summary><ul>' + FL.moves.map(m => '<li><b>' + esc(m.id) + '</b> ' + esc(m.reason) + ' ' + (m.change ? (m.change > 0 ? '+' : '') + flG(m.change) + ' → ' : '') + flG(m.left) +
       '<small>' + esc([new Date(m.at).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), m.by, m.ref, m.note].filter(Boolean).join(" · ")) + '</small></li>').join("") + '</ul></details>' : '');
 }
-// The order's grams include a 20% allowance (x 1.2), so take it off to get what the printer really uses. One entry per colour.
+// Grams charged include a 20% allowance (x 1.2), so take it off to get what the printer really uses. The Xero invoice comes from the
+// sliced file, so it wins; the website order is the fallback. One entry per colour: one invoice line can cover several colours, so share it out like the order.
 function flParts(ref){
   const o = PR.orders.find(x => x.ref === ref), by = {};
   (o ? o.files : []).forEach(f => { const k = f.material + " " + String(f.colours || "").replace(/^1\)\s*/, ""); (by[k] = by[k] || { k, n: 0, g: 0 }).n++; by[k].g += f.grams / 1.2; });
-  return Object.values(by);
+  const ps = Object.values(by), inv = FL_INV[ref], sum = ps.reduce((a, p) => a + p.g, 0);
+  if(inv && inv.grams > 0) ps.forEach(p => { p.g = inv.grams / 1.2 * (sum > 0 ? p.g / sum : 1 / ps.length); });
+  return ps;
 }
-const flNeed = ref => [...new Set(((PR.orders.find(x => x.ref === ref) || {}).files || []).map(f => f.material))];
+let FL_INV = {}; // order -> { wait } while asking, then { grams, number, material } or { err }
+async function flAskInvoice(ref){
+  if(!ref || (FL_INV[ref] && FL_INV[ref].wait)) return;
+  FL_INV[ref] = { wait: true }; let r;
+  try{ const out = await callSheet({ action: "filamentInvoice", ref }); r = out.result === "success" ? out : { err: true }; }catch(e){ r = { err: true }; }
+  FL_INV[ref] = r;
+  const f = flForm(); if(f && FLD.kind === "use" && !FLD.busy && f.ref.value === ref){ flShowParts(); flInfo(); }
+}
+const flNeed = ref => FL_INV[ref] && FL_INV[ref].material ? FL_INV[ref].material.split(", ") : [...new Set(((PR.orders.find(x => x.ref === ref) || {}).files || []).map(f => f.material))];
 function flDialog(d){
   FLD = Object.assign({ saveId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), busy: false }, d);
   let el = document.getElementById("flDlg");
@@ -4534,7 +4545,7 @@ function flDialog(d){
       inp("full", "Full weight (g)", g.full, num + 'min="1" max="10000"') + inp("left", "Grams left now", g.full, num + 'min="0"') + '</div>' + note;
   }
   el.innerHTML = '<form><div class="prdhead"><b>' + esc(title) + '</b></div>' + body + '<p class="flinfo" id="flInfo" role="status"></p><div class="prdbtns"><button type="submit" class="primary">' + btn + '</button><button type="button" class="linkbtn" data-flclose="1">Cancel</button></div></form>';
-  if(d.kind === "use") flShowParts();
+  if(d.kind === "use"){ flAskInvoice(d.ref); flShowParts(); }
   flInfo(); if(!el.open) el.showModal();
 }
 const flForm = () => document.querySelector("#flDlg form");
@@ -4545,21 +4556,24 @@ function flPick(v){
 }
 // One colour: the whole order. More colours means more spools, so tick what this spool printed.
 function flShowParts(){
-  const ps = flParts(flForm().ref.value);
-  document.getElementById("flParts").innerHTML = ps.length < 2 ? "" : '<fieldset class="flparts"><legend>Which colours did this spool print?</legend>' + ps.map((p, i) => '<label class="flcheck"><input type="checkbox" name="part" value="' + i + '"><span>' + ((/#[0-9a-f]{6}/i.exec(p.k) || []).map(h => '<i class="fldot" style="background:' + h + '"></i>').join("")) + esc(p.k) + ' · ' + p.n + (p.n > 1 ? ' files' : ' file') + ' · ' + flG(Math.round(p.g)) + '</span></label>').join("") + '</fieldset>';
+  const ps = flParts(flForm().ref.value), on = [...document.querySelectorAll("#flParts :checked")].map(x => x.dataset.k);
+  document.getElementById("flParts").innerHTML = ps.length < 2 ? "" : '<fieldset class="flparts"><legend>Which colours did this spool print?</legend>' + ps.map((p, i) => '<label class="flcheck"><input type="checkbox" name="part" value="' + i + '" data-k="' + esc(p.k) + '"' + (on.includes(p.k) ? " checked" : "") + '><span>' + ((/#[0-9a-f]{6}/i.exec(p.k) || []).map(h => '<i class="fldot" style="background:' + h + '"></i>').join("")) + esc(p.k) + ' · ' + p.n + (p.n > 1 ? ' files' : ' file') + ' · ' + flG(Math.round(p.g)) + '</span></label>').join("") + '</fieldset>';
   flFillGrams();
 }
+// Owner's rule: deduct in tens (67 -> 70, 64 -> 60); a tiny print still takes 10, never 0.
+const flTens = n => n > 0 ? Math.max(10, Math.round(n / 10) * 10) : 0;
 function flFillGrams(){
   if(FLD.typed) return;
-  const f = flForm(), ps = flParts(f.ref.value), on = [...f.querySelectorAll("[name=part]:checked")].map(x => ps[x.value]);
-  const n = ps.length < 2 ? ps.reduce((a, p) => a + p.g, 0) - (FL.used[f.ref.value] || 0) : on.reduce((a, p) => a + p.g, 0);
-  f.grams.value = n >= 0.5 ? Math.round(n) : "";
+  const f = flForm(), wait = (FL_INV[f.ref.value] || {}).wait; f.grams.placeholder = wait ? "Checking the invoice..." : ""; if(wait){ f.grams.value = ""; return; }
+  const ps = flParts(f.ref.value), on = [...f.querySelectorAll("[name=part]:checked")].map(x => ps[x.value]);
+  const all = (ps.length < 2 ? ps : on).reduce((a, p) => a + p.g, 0), n = flTens(all) - (ps.length < 2 ? FL.used[f.ref.value] || 0 : 0); // round first, so 60 taken of 64 leaves nothing to take
+  FLD.exact = all; f.grams.value = n >= 0.5 ? Math.round(n) : "";
 }
 function flDlgInput(e){
   const f = flForm(), k = e.target.name;
   if(k === "grams") FLD.typed = true;
   if(FLD.kind === "use" && k === "id" && f.elements.id.value === "+") return flDialog({ kind: "open", code: "", back: { ref: f.ref.value, grams: f.grams.value, typed: FLD.typed || !!f.querySelector("[name=part]:checked") } });
-  if(k === "ref"){ FLD.typed = false; flShowParts(); }
+  if(k === "ref"){ FLD.typed = false; document.getElementById("flParts").innerHTML = ""; flAskInvoice(f.ref.value); flShowParts(); }
   if(k === "part"){ FLD.typed = false; flFillGrams(); }
   if(FLD.kind === "open" && k === "code"){ const g = flGroups().find(x => x.code && x.code === f.code.value);
     if(g){ f.brand.value = g.brand; f.material.value = g.material; f.colour.value = g.colour; f.hex.value = g.hex || "#cccccc"; f.full.value = f.left.value = g.full; f.takeStock.checked = g.sealed > 0; } }
@@ -4571,10 +4585,12 @@ function flInfo(){
   if(FLD.kind === "use"){
     const s = flPick(f.elements.id.value), g = Number(f.grams.value), done = FL.used[f.ref.value];
     if(done) t += '<b class="up">' + flG(done) + ' was already deducted for this order.</b> ';
-    const need = flNeed(f.ref.value); if(f.ref.value && !FLD.typed && g) t += 'Grams filled in from the order, minus the 20% buffer. ';
-    if(s && need.length && !need.some(m => flBase(m) === flBase(s.material))) t += '<b class="up">The order form says ' + esc(need.join(", ")) + ' but this spool is ' + esc(s.material) + ', so the real weight will differ. Check the slicer.</b> ';
+    const need = flNeed(f.ref.value); const inv = FL_INV[f.ref.value] || {};
+    if(f.ref.value && !FLD.typed && g) t += inv.grams > 0 ? 'Grams from invoice ' + esc(inv.number) + ', minus the 20% buffer. ' : '<b>' + (inv.err ? 'Could not read the invoice' : 'No invoice with grams found') + ', so this is only an estimate from the website order.</b> ';
+    if(f.ref.value && !FLD.typed && g) t += 'The print needs about ' + flG(Math.round(FLD.exact * 10) / 10) + ', rounded to the nearest 10 g. ';
+    if(s && need.length && !need.some(m => flBase(m) === flBase(s.material))) t += '<b class="up">' + (inv.material ? 'The invoice says ' : 'The order form says ') + '' + esc(need.join(", ")) + ' but this spool is ' + esc(s.material) + ', so the real weight will differ. Check the slicer.</b> ';
     const have = m => FL.spools.some(x => x.left > 0 && flBase(x.material) === flBase(m)) || flGroups().some(x => x.sealed > 0 && flBase(x.material) === flBase(m)), none = need.filter(m => !have(m));
-    if(!s && need.length) t += 'The order form says ' + esc(need.join(", ")) + '.' + (none.length ? ' <b class="up">You have no ' + esc(none.join(", ")) + ' in the library.</b> Choose "+ Add a spool that is not listed" to add it.' : ' ');
+    if(!s && need.length) t += '' + (inv.material ? 'The invoice says ' : 'The order form says ') + '' + esc(need.join(", ")) + '.' + (none.length ? ' <b class="up">You have no ' + esc(none.join(", ")) + ' in the library.</b> Choose "+ Add a spool that is not listed" to add it.' : ' ');
     const said = (PR.orders.find(x => x.ref === f.ref.value) || {}).notes;
     if(said) t += ' Customer\'s note: <b>' + esc(said.trim()) + '</b> ';
     if(s && g > 0) t += g > s.left ? '<b class="up">' + esc(s.id) + ' has only ' + flG(s.left) + '. Deduct that here and the rest from another spool.</b>' : flG(s.left) + ' → <b>' + flG(s.left - g) + ' left</b> after saving.';
