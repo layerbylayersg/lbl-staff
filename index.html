@@ -4315,7 +4315,7 @@ function partsTags(no){
     ""; }
 function partsWaitBox(no){
   const w = (typeof PT !== "undefined" ? partsOf(no) : []).filter(x => !x.arrived); if(!w.length) return "";
-  return (w.length ? '<button type="button" class="ptwait" data-parts="' + esc(no) + '">⏳ <b>Waiting for parts:</b> ' + w.map(x => esc(x.part) + (x.qty > 1 ? ' ×' + x.qty : '') + ' <span style="opacity:.75">(' + ptWaitWhy(x) + ')</span>').join(", ") + '</button>' : '');
+  return (w.length ? '<button type="button" class="ptwait" data-parts="' + esc(no) + '">⏳ <b>Waiting for parts:</b> ' + w.map(x => esc(x.part) + (x.qty > 1 ? ' ×' + x.qty : '') + ' <span style="opacity:.75">(' + ptWaitWhy(x) + ')</span>').map((t, i, all) => all.length > 1 ? '<span style="display:block;margin-top:4px;padding-left:1em;text-indent:-1em">• ' + t + '</span>' : t).join("") + '</button>' : '');
   const n = k => ps.filter(x => x.status === k).length;
   return (n("Requested") ? '<i class="reqtag warn">🔧 ' + n("Requested") + ' part' + (n("Requested") > 1 ? 's' : '') + ' waiting for price</i>' : '') +
     (n("Priced") ? '<i class="reqtag">🔧 ' + n("Priced") + ' priced: add to quote</i>' : '') +
@@ -4931,7 +4931,7 @@ function partsAdminHtml(){
       '<label class="f">Our cost ($)<input data-ppcost="' + esc(x.id) + '" type="number" step="0.01" value="' + (x.cost || "") + '"></label>' +
       '<label class="f">Price to customer ($, part + installation)<input data-ppprice="' + esc(x.id) + '" type="number" step="0.01" value="' + (x.price || "") + '"></label></div>' +
       '<div class="jlbtns" style="margin-top:6px"><button type="button" class="primary mini" data-ppsave="' + esc(x.id) + '">Save price</button><button type="button" class="mini" data-ppcancel="' + esc(x.id) + '">Cancel request</button>' + ptEditBtn(x) + '</div>' + ptEditForm(x) + '</li>';
-  const orderRow = x => '<li class="ptitem">' + head(x) + '<div class="jlbtns" style="margin-top:6px"><i class="reqtag warn">' + esc(ptWaitWhy(x)) + '</i><button type="button" class="primary mini" data-pparrived="' + esc(x.id) + '">Mark arrived</button>' + ptEditBtn(x) + '</div>' + (x.quote && x.quote.indexOf("On draft") !== 0 ? '<small>' + esc(x.quote) + '</small>' : '') + ptEditForm(x) + '</li>';
+  const orderRow = x => '<li class="ptitem">' + head(x) + '<div class="jlbtns" style="margin-top:6px"><i class="reqtag warn" style="align-self:center">' + esc(ptWaitWhy(x)) + '</i>' + (x.status === "Priced" ? '<button type="button" class="primary mini" data-ppquote="' + esc(x.id) + '">Add to quote</button><button type="button" class="mini" data-ppquote="' + esc(x.id) + '" data-already="1">Already on quote</button>' : '') + '<button type="button" class="' + (x.status === "Priced" ? '' : 'primary ') + 'mini" data-pparrived="' + esc(x.id) + '">Mark arrived</button>' + ptEditBtn(x) + '</div>' + (x.quote && x.quote.indexOf("On draft") !== 0 ? '<small>' + esc(x.quote) + '</small>' : '') + ptEditForm(x) + '</li>';
   const shown = people.filter(n => !PT_WHO || n === PT_WHO);
   const section = n => { const r = reqs.filter(x => who(x) === n), o = order.filter(x => who(x) === n);
     return '<div class="ptgroup"><div class="ptwho"><span class="pfav">' + esc(n.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()) + '</span><div><b>' + esc(n) + (n === ME() ? ' (you)' : '') + '</b><small>' +
@@ -4939,7 +4939,7 @@ function partsAdminHtml(){
       (r.length ? '<h3 class="sub">To price</h3><ul class="joblist">' + r.map(priceRow).join("") + '</ul>' : '') +
       (o.length ? '<h3 class="sub">On order: mark arrived when it comes in</h3><ul class="joblist">' + o.map(orderRow).join("") + '</ul>' : '') + '</div>'; };
   return '<div class="stage dashcard" id="partsCard"><h2>Parts to source <span class="hint">(' + reqs.length + ' to price' + (order.length ? ', ' + order.length + ' on order' : '') + ')</span></h2>' + chips +
-    shown.map(section).join("") + '<p class="hint">After you save a price, the technician sees it on the job and adds it to the draft quote.</p></div>';
+    shown.map(section).join("") + '<p class="hint">After you save a price, you or the technician can add it to the draft quote.</p></div>';
 }
 function partsAdminHtmlOld(){
   if(!isAdmin()) return "";
@@ -4976,6 +4976,10 @@ function partsAdminHtmlOld(){
   if(b.dataset.ptwho !== undefined){ PT_WHO = b.dataset.ptwho; partsRefresh(); return; }
   if(b.dataset.goparts){ rsView = "source"; setMode("restock"); scrollTo(0, 0); return; }
   if(b.dataset.goparts){ const c = document.getElementById("partsCard"); if(c){ c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.remove("ptflash"); void c.offsetWidth; c.classList.add("ptflash"); } return; }
+  if(b.dataset.ppquote){ b.disabled = true;
+    try{ const out = await callSheet({ action:"partToQuote", id: b.dataset.ppquote, already: !!b.dataset.already }); if(out.result !== "success") alert(out.message || "Not added."); else toast(out.message || "Added to the draft quote."); }
+    catch(err){ alert("No connection? Check the part before trying again."); }
+    await loadParts(); return; }
   if(b.dataset.pparrived){ b.disabled = true;
     try{ const out = await callSheet({ action:"partArrived", id: b.dataset.pparrived }); if(out.result !== "success"){ alert(out.message); b.disabled = false; return; } toast("Marked arrived. The job is no longer waiting for it."); }
     catch(err){ alert("No connection? Try again."); b.disabled = false; return; }
