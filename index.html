@@ -48,7 +48,8 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
-  body{overflow-x:clip} /* safety net: never scroll sideways (clip keeps the sticky bars working) */
+  html,body{overflow-x:clip} /* safety net: never scroll sideways (clip keeps the sticky bars working). Both: with body alone, the browser moves it to the window and an iPhone can still drag the page */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%} button,a,label,summary,input,select,textarea{touch-action:manipulation} /* no double-tap zoom */
   body{
     font-family:var(--ui);color:var(--ink);background:var(--bg);
     font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
@@ -1153,6 +1154,13 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   @media (max-width:700px){
     label.f input,label.f select,label.f textarea,.addrow input,table.parts input,.accsearch,#gate input,#mailDlg input,#mailDlg textarea{font-size:16px}
   }
+  /* iPhone zooms the whole page when a box with text under 16px is tapped */
+  @media (max-width:700px),(pointer:coarse){ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important} }
+  @media (max-width:700px){
+    .rshead{flex-wrap:wrap;gap:8px 6px!important} .rshead > span{flex:1 0 100%} .rshead .mini{flex:1 1 auto;margin-left:0!important;padding-left:5px;padding-right:5px;font-size:13px;white-space:nowrap}
+    #rsPane .subtabs .seg{flex:1;flex-wrap:nowrap;min-width:0} #rsPane .subtabs .seg button{padding:0 4px;font-size:13px;white-space:nowrap}
+  }
+  @media (max-width:374px){ .ppm{grid-template-columns:62px minmax(0,1.3fr) minmax(0,1fr)} .ppm > .colh:nth-child(4){display:none} .ppm .pkp{grid-column:2 / -1} } /* smallest iPhones: profit goes under the price */
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
   /* ---------- print ---------- */
@@ -5986,7 +5994,7 @@ bbPane.addEventListener("input", e => {
     if(t.dataset.bb === "resale" || t.dataset.bb === "paid"){ const o = document.getElementById("bbOffer"); if(o) o.innerHTML = bbOfferHint(); }
     if(t.dataset.bb === "sellerName" || t.dataset.bb === "paid"){ const d = document.getElementById("bbDecl"); if(d) d.innerHTML = bbDeclHtml(); const sv = document.getElementById("bbSave"); if(sv && !BB.saving) sv.textContent = "Save buyback" + (Number(bb.paid) > 0 ? " ($" + money(bb.paid) + ")" : ""); }
     return; }
-  if(t.dataset.bbfind !== undefined){ BB.find = t.value; const pos = t.selectionStart; renderBb(); const f = bbPane.querySelector("[data-bbfind]"); if(f){ f.focus(); f.setSelectionRange(pos, pos); } return; }
+  if(t.dataset.bbfind !== undefined){ BB.find = t.value; const pos = t.selectionStart; renderBb(); const f = bbPane.querySelector("[data-bbfind]"); if(f && f !== document.activeElement){ f.focus({ preventScroll: true }); f.setSelectionRange(pos, pos); } return; }
   if(t.dataset.bbe && t.type !== "radio"){ BB.edit = BB.edit || {}; BB.edit[t.dataset.bbe] = t.value;
     const u = BB.list.find(x => x.bbNo === BB.open), pl = document.getElementById("bbProfit"); if(u && pl) pl.innerHTML = bbProfitLine(u, BB.edit); }
 });
@@ -6327,7 +6335,7 @@ const pmPane = document.getElementById("pmPane");
 pmPane.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.pm){ pm[t.dataset.pm] = t.value; pmRefreshForm(); return; }
-  if(t.dataset.pmfind !== undefined){ PM.find = t.value; const pos = t.selectionStart; renderPm(); const f = pmPane.querySelector("[data-pmfind]"); if(f){ f.focus(); f.setSelectionRange(pos, pos); } return; }
+  if(t.dataset.pmfind !== undefined){ PM.find = t.value; const pos = t.selectionStart; renderPm(); const f = pmPane.querySelector("[data-pmfind]"); if(f && f !== document.activeElement){ f.focus({ preventScroll: true }); f.setSelectionRange(pos, pos); } return; }
   if(t.dataset.pme){ PM.edit = PM.edit || {}; PM.edit[t.dataset.pme] = t.value; }
 });
 pmPane.addEventListener("change", e => {
@@ -7713,7 +7721,7 @@ function renderRs(){
       <small class="rsbarhint">${Number(rs.paidSGD) > 0 ? "Spread over the items as their final cost" : paidAuto ? (cur === "SGD" ? "Filled in from the receipt total" : "Filled in at today's rate. Change it if your card charged a different amount") : "Includes shipping, tax and card fees"}</small>
       <p class="hostatus" id="rsStatus" role="status"></p></div>
     <div class="stage rs-s">
-      <h2>Stock on hand ${rsHas("location") && RS.loaded && rsBoxPlan().length ? '<button type="button" class="mini rsboxall" data-rsboxall="1" style="margin-left:auto">📦 Find boxes for ' + rsBoxPlan().length + ' part' + (rsBoxPlan().length === 1 ? '' : 's') + '</button>' : ''}<button type="button" class="mini" data-rsrefresh="1"${rsHas("location") && RS.loaded && rsBoxPlan().length ? '' : ' style="margin-left:auto"'}>↻ Refresh</button>${rsHas("addItem") && !rsAdd ? '<button type="button" class="mini" data-rsaddopen="1">+ Add item</button>' : ''}</h2>
+      <h2 class="rshead"><span>Stock on hand</span>${rsHas("location") && RS.loaded && rsBoxPlan().length ? '<button type="button" class="mini rsboxall" data-rsboxall="1" style="margin-left:auto">📦 Find boxes for ' + rsBoxPlan().length + ' part' + (rsBoxPlan().length === 1 ? '' : 's') + '</button>' : ''}<button type="button" class="mini" data-rsrefresh="1"${rsHas("location") && RS.loaded && rsBoxPlan().length ? '' : ' style="margin-left:auto"'}>↻ Refresh</button>${rsHas("addItem") && !rsAdd ? '<button type="button" class="mini" data-rsaddopen="1">+ Add item</button>' : ''}</h2>
       ${RS.error ? '<p class="hostatus err" role="alert">' + esc(RS.error) + '</p>' : ''}
       ${RS.stock.length ? `<div class="rsstats">${stat("all", "Items", "")}${stat("low", "Low stock", "low")}${stat("out", "Out of stock", "out")}${stat("noprice", "No price yet", "")}</div>
       <div class="rstools">
@@ -7804,7 +7812,7 @@ function rsRenderKeep(){
   renderRs();
   if(!had) return;
   const el = [...rsPane.querySelectorAll("input,select,textarea,button")].find(x => sig(x) === had);
-  if(el){ el.focus({ preventScroll: true }); try{ if(pos !== null) el.setSelectionRange(pos, pos); }catch(e){} }
+  if(el && el !== document.activeElement){ el.focus({ preventScroll: true }); try{ if(pos !== null) el.setSelectionRange(pos, pos); }catch(e){} }
 }
 // Bambu-style part numbers on a receipt line (FAH051, DLB014, SAA038-V1) find the stock item with the same number.
 function rsMatchPart(text){
@@ -7846,8 +7854,8 @@ rsPane.addEventListener("input", e => {
   else if(t.dataset.rssfind){ rsSheetFind = t.value; const sc = rsPane.querySelector(".rsscroll"); if(sc) sc.scrollTop = 0; rsRenderKeep(); }
   else if(t.dataset.rsaddf && rsAdd){ rsAdd[t.dataset.rsaddf] = t.dataset.rsaddf === "code" || t.dataset.rsaddf === "location" ? t.value.toUpperCase() : t.value;
     if(t.dataset.rsaddf === "code" || t.dataset.rsaddf === "name"){ const h = document.getElementById("rsAddHint"); if(h) h.innerHTML = rsAddHint(); } }
-  else if(t.dataset.rsusedfind !== undefined){ rsUsedFind = t.value; const pos = t.selectionStart; renderRs(); const f = rsPane.querySelector("[data-rsusedfind]"); if(f){ f.focus(); f.setSelectionRange(pos, pos); } }
-  else if(t.dataset.rsfind){ rsFind = t.value; const pos = t.selectionStart; renderRs(); const f = rsPane.querySelector("[data-rsfind]"); if(f){ f.focus(); f.setSelectionRange(pos, pos); } }
+  else if(t.dataset.rsusedfind !== undefined){ rsUsedFind = t.value; const pos = t.selectionStart; renderRs(); const f = rsPane.querySelector("[data-rsusedfind]"); if(f && f !== document.activeElement){ f.focus({ preventScroll: true }); f.setSelectionRange(pos, pos); } }
+  else if(t.dataset.rsfind){ rsFind = t.value; const pos = t.selectionStart; renderRs(); const f = rsPane.querySelector("[data-rsfind]"); if(f && f !== document.activeElement){ f.focus({ preventScroll: true }); f.setSelectionRange(pos, pos); } }
   // Purchase boxes: landed costs and price comparisons refresh shortly after typing stops.
   if((t.dataset.rs || (t.dataset.rsi !== undefined && t.dataset.k !== "pick") || t.dataset.rse !== undefined) && t.tagName !== "SELECT" && t.type !== "date"){ rsMsg = null; rsRenderSoon(); }
 });
@@ -8449,5 +8457,16 @@ window.addEventListener("hashchange", () => { if(qtOn() && !document.body.classL
   window.addEventListener("beforeunload", e=>{ if(dirty || hoDirty || rsDirty || Object.values(hoStash).some(x => x.hoDirty)){ e.preventDefault(); e.returnValue = ""; } });
 })();
 </script>
-<script>document.addEventListener("change", e => { const t = e.target; if(t && t.dataset && t.dataset.dashmonthsel){ dashMonth = +t.value || 0; renderDash(); } });</script></body>
+<script>document.addEventListener("change", e => { const t = e.target; if(t && t.dataset && t.dataset.dashmonthsel){ dashMonth = +t.value || 0; renderDash(); } });</script><script>
+// Typing in a search makes the list shorter. Without this the page gets shorter than where you are, and the phone slides
+// everything down under your finger. So the page keeps its height while you type, then lets go as you scroll up.
+(() => {
+  const b = document.body, root = document.documentElement;
+  const typing = t => !!(t && t.matches && t.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea") && !t.closest("dialog,#qtView,#gate"));
+  const hold = e => { if(typing(e.target)) b.style.minHeight = root.scrollHeight + "px"; };
+  const ease = () => { if(!b.style.minHeight || typing(document.activeElement)) return; b.style.minHeight = scrollY > 0 ? Math.min(parseFloat(b.style.minHeight), Math.ceil(scrollY + innerHeight)) + "px" : ""; };
+  document.addEventListener("focusin", hold); document.addEventListener("input", hold, true);
+  document.addEventListener("focusout", () => setTimeout(ease, 0)); addEventListener("scroll", ease, { passive: true });
+})();
+</script></body>
 </html>
