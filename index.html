@@ -4875,6 +4875,50 @@ document.getElementById("dashPane").addEventListener("click", async e => {
   REQ.busy = ""; renderDash();
 });
 const reqModeBtn = r => isAdmin() && "mode" in r ? '<button type="button" class="mini" data-jobmode="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (isOnsiteMode(r.mode) ? '🏭 Back to workshop' : '📍 Make on-site') + '</button>' : '';
+// One dialog for ready-to-send WhatsApp messages: edit, then open the customer's chat or copy.
+function msgDlg(title, sub, text, contact){
+  let d = document.getElementById("msgDlg");
+  if(!d){ d = document.createElement("dialog"); d.id = "msgDlg"; d.className = "prdlg"; document.body.appendChild(d);
+    d.addEventListener("click", async e => { const b = e.target.closest("button[data-md]"); if(!b) return; const msg = document.getElementById("mdMsg").value;
+      if(b.dataset.md === "wa") window.open("https://wa.me/" + d.dataset.num + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+      else if(b.dataset.md === "copy"){ try{ await navigator.clipboard.writeText(msg); toast("Copied. Paste it in the customer's WhatsApp chat."); }catch(err){ document.getElementById("mdMsg").select(); toast("Could not copy: the text is selected, copy it by hand."); } }
+      else d.close(); }); }
+  const num = waNumber(contact); d.dataset.num = num;
+  d.innerHTML = '<div class="prdhead"><b>' + esc(title) + '</b><small>' + esc(sub) + ' · ' + esc(num ? "+" + num : "no phone number") + '</small></div>' +
+    '<label class="f">Message (you can edit it)<textarea id="mdMsg" rows="11">' + esc(text) + '</textarea></label>' +
+    '<div class="prdbtns"><button type="button" class="primary" data-md="wa">' + (num ? 'Open WhatsApp chat' : 'Open WhatsApp (pick the chat)') + '</button><button type="button" data-md="copy">Copy message</button><button type="button" data-md="close">Close</button></div>' +
+    '<p class="hint">WhatsApp opens with the message typed in. Check it, then press Send.</p>';
+  d.showModal();
+}
+// Drop-off point: where the technician who took the job works from.
+const DROP_OFF = [[/nigel/i, "530172"], [/joseph|jian ?hao/i, "550153"], [/jing ?(yew|wei)/i, "680559"]];
+const dropOffFor = who => ((DROP_OFF.find(p => p[0].test(who || "")) || [])[1]) || "";
+function arrangeMsg(j, who){
+  const info = navInfo(j.quoteNo) || {}, what = j.machine || jobMachine(j) || "printer", word = machineWord(j);
+  const pickup = /collect/i.test(j.serviceMode || "") || (!j.serviceMode && /^y/i.test(j.needTransport || ""));
+  const addr = String(info.address || "").trim(), pc = dropOffFor(who);
+  const head = "Hi, this is Layer By Layer 👋\n\nThanks for your service request for your " + what + " (" + j.quoteNo + "). ";
+  return pickup
+    ? head + "We'll collect your " + word + (addr ? " from:\n" + addr : "") + "\n\nWhat day and time is good for the pick-up? Reply and we'll confirm.\n\nThank you!"
+    : head + "You can drop off your " + word + " at Singapore " + (pc || "[postal code]") + ".\n\nWhat day and time would you like to drop it off? Reply and we'll confirm.\n\nThank you!";
+}
+function openArrange(no){
+  const j = JOBS.find(x => x.quoteNo === no); if(!j || isOnsiteJob(j)) return;
+  const who = j.technician || ME();
+  if(!/collect/i.test(j.serviceMode || "") && !/^y/i.test(j.needTransport || "") && !dropOffFor(who)) toast("No drop-off address for " + (who || "you") + " yet: fill in the postal code before sending.");
+  msgDlg("Arrange with " + (j.name || "the customer"), no, arrangeMsg(j, who), (navInfo(no) || {}).contact || j.contact);
+}
+const arrangeBtn = j => !isOnsiteJob(j) && jobNext(j).stage === 1 ? '<button type="button" class="mini" data-arrange="' + esc(j.quoteNo) + '">📲 Arrange → WhatsApp</button>' : '';
+const invBtn = j => j.report || j.savedReport ? '<button type="button" class="mini" data-invmsg="' + esc(j.quoteNo) + '">🧾 Invoice → WhatsApp</button>' : '';
+document.getElementById("dashPane").addEventListener("click", async e => {
+  const a = e.target.closest("button[data-arrange]"); if(a){ openArrange(a.dataset.arrange); return; }
+  const b = e.target.closest("button[data-invmsg]"); if(!b) return;
+  const no = b.dataset.invmsg, j = JOBS.find(x => x.quoteNo === no) || { quoteNo: no }, t = b.textContent;
+  b.disabled = true; b.textContent = "Checking Xero…";
+  try{ const out = await callSheet({ action: "invoiceMessage", quoteNo: no }); if(out.result !== "success") toast(out.message); else msgDlg("Invoice for " + (j.name || "the customer"), out.invoiceNo + " · " + no, out.text, out.phone || j.contact); }
+  catch(err){ toast("No connection? Try again."); }
+  b.disabled = false; b.textContent = t;
+});
 const mdrReadyBtn = j => !isOnsiteJob(j) && jobNext(j).stage === 3 ? '<button type="button" class="mini" data-mdrready="' + esc(j.quoteNo) + '">📲 Ready → WhatsApp</button>' : '';
 function openReadyDlg(ref, job){
   const o = job || PR.orders.find(x => x.ref === ref); if(!o) return;
@@ -5043,7 +5087,7 @@ function homeJobRow(j, showTech){
       (tripOf(j) && (!showTech || NAV_OPEN[j.quoteNo]) ? navBlock(j, showTech) : '') +
       (showTech && tripOf(j) && !NAV_OPEN[j.quoteNo] ? '<div class="navbtns"><button type="button" class="navchip" data-navtoggle="' + esc(j.quoteNo) + '" aria-expanded="false">' + navSvg("pin") + 'Address</button></div>' : '') +
       '</div><div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') +
-    releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + partsBtn(j) +
+    releaseBtn(j) + modeBtn(j) + arrangeBtn(j) + mdrReadyBtn(j) + invBtn(j) + partsBtn(j) +
     '<button type="button" class="' + (!showTech || isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div>' + (!showTech ? '<div class="pgfull">' + specSteps(j) + '</div>' : '') + '</li>';
 }
 function homeReqRow(r){
@@ -5089,7 +5133,7 @@ function specJobRow(j){
   const stCls = late ? ' late' : partsWaiting(j.quoteNo).length && j.status === "In Progress" ? ' st-wait' : j.status === "Confirmed" && !j.handover ? ' st-recv' : ' st-prog';
   return '<li class="sprow' + stCls + '"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') + partsTags(j.quoteNo) +
       '<small>' + esc(jobMachine(j) || j.serviceType || "") + '</small></div>' +
-      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + partsBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + reqInfo(j) + partsWaitBox(j.quoteNo) + navBlock(j, false) + specSteps(j) + '</li>';
+      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + modeBtn(j) + arrangeBtn(j) + mdrReadyBtn(j) + invBtn(j) + partsBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + reqInfo(j) + partsWaitBox(j.quoteNo) + navBlock(j, false) + specSteps(j) + '</li>';
 }
 function specReqRow(r){
   return '<li class="sprow st-new"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
@@ -5311,7 +5355,7 @@ document.getElementById("dashPane").addEventListener("click", e => {
     const no = b.dataset.claim; REQ.busy = no; REQ.msg = ""; renderDash();
     callSheet({ action: "claimJob", quoteNo: no }).then(async o => {
       REQ.busy = "";
-      if(o.result === "success"){ REQ.taken = REQ.list.filter(r => r.quoteNo === no).concat(REQ.taken); REQ.list = REQ.list.filter(r => r.quoteNo !== no); REQ.msg = no + " is yours. It is now Confirmed and in your jobs."; REQ.kind = "ok"; try{ await loadJobs(); }catch(e){} }
+      if(o.result === "success"){ REQ.taken = REQ.list.filter(r => r.quoteNo === no).concat(REQ.taken); REQ.list = REQ.list.filter(r => r.quoteNo !== no); REQ.msg = no + " is yours. It is now Confirmed and in your jobs."; REQ.kind = "ok"; try{ await loadJobs(); }catch(e){} setTimeout(() => openArrange(no), 0); }
       else { REQ.msg = o.message || "Could not take the job."; REQ.kind = "err"; loadRequests(); }
       renderDash();
     }).catch(() => { REQ.busy = ""; REQ.msg = "Not taken: no connection? Try again."; REQ.kind = "err"; renderDash(); });
