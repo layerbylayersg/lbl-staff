@@ -302,6 +302,18 @@
   .photos.over{outline:2px dashed var(--green-600);outline-offset:4px;border-radius:12px}
   #rsPaid.auto{color:var(--ink-2)}
   /* Pricing tab */
+  .rscart{display:grid;gap:16px;margin:20px 0 24px;padding:18px 20px;border-radius:var(--radius);background:var(--surface);border:1.5px solid var(--green-700);box-shadow:var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06))}
+  .rscarthead{display:flex;align-items:center;justify-content:space-between;gap:12px} .rscarthead h3{margin:0;font-size:16px} .rscarthead small{display:block;margin-top:3px;font-size:13px;color:var(--muted)}
+  .rscartn{flex:none;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--green-wash);color:var(--green-ink)}
+  .rscart ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)} .rscart li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .rscart li > div{flex:1;min-width:0} .rscart li b{display:block;font-weight:600;overflow-wrap:anywhere} .rscart li small{display:block;margin-top:3px;font-size:12.5px;color:var(--muted)} .rscart li .rscartcode{margin-top:1px;font-size:11.5px;overflow-wrap:anywhere}
+  .rscart li > strong{flex:none;font-weight:600;font-variant-numeric:tabular-nums} .rscart li .mini{flex:none;width:36px;padding:0}
+  .rscart .f{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500;color:var(--ink-2)}
+  .rscarttot{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2)}
+  .rscarttot span{font-size:13px;color:var(--muted)} .rscarttot strong{font-size:18px;font-variant-numeric:tabular-nums}
+  .rscartgo{display:grid;gap:10px} .rscartgo .primary{width:100%;min-height:46px} .rscartgo .linkbtn{justify-self:center;min-height:36px;color:var(--muted)}
+  .rscart .hostatus{margin:0} .rscart .hostatus:empty{display:none} .rscarthint{margin:0;font-size:12.5px;color:var(--muted);text-align:center}
+  @media (max-width:700px){ .rscart{padding:16px} }
   .rsalert{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;padding-top:12px;border-top:1px dashed var(--line-strong)}
   .rsalert label.f{flex:0 1 210px} .rsalert label.rsboxf{flex:0 1 110px} .rsalert .mini{height:40px} .rsalertprice{flex-basis:100%;font-size:13px;color:var(--ink-2)}
   .stage.rs-pr > h2 small{font-weight:500}
@@ -7406,6 +7418,26 @@ const BUNDLES = [
   { id: "BDL-DBT-SET", group: "Deburring Tool Set", price: null, name: "Deburring Tool Set (tool + 10 blades)", items: [["ACC-DBT", 1], ["ACC-BLD", 1]] }
 ];
 let rsB = { id: "", qty: 1, channel: "", note: "", sold: "" };
+// Order cart: several items sold in one order (same channel, paid via, order ID / customer), taken off together.
+// Airwallex link / WhatsApp: ONE Xero draft invoice with a line per item. Shopee / Carousell checkout: each item goes in the sales sheet under the same order ID.
+let rsCart = null; // { channel, paid, ref, items: [{ code, name, qty, price }] }
+function rsCartHtml(){
+  if(rsCart && !rsCart.items.length && rsCart.doneMsg) return '<div class="rscart"><div class="rscarthead"><div><h3>🛒 Order done</h3></div></div>' +
+    '<p class="hostatus ' + (rsCart.bad ? 'err' : 'ok') + '" role="status">' + esc(rsCart.doneMsg) + '</p>' +
+    '<div class="rscartgo"><button type="button" class="primary" data-rscartclear="1">OK</button></div></div>';
+  if(!rsCart || !rsCart.items.length) return "";
+  const c = rsCart, n = c.items.length, tot = c.items.reduce((t, x) => t + x.qty * x.price, 0);
+  return '<div class="rscart"><div class="rscarthead"><div><h3>🛒 Order</h3><small>' + esc(c.channel) + (SALE_PAID[c.channel] ? ' · paid via ' + esc(salePaidVia(c.channel, c.paid)) : '') + '</small></div>' +
+    '<span class="rscartn">' + n + ' item' + (n === 1 ? '' : 's') + '</span></div>' +
+    '<ul>' + c.items.map((x, i) => '<li><div><b>' + esc(x.name) + '</b><small>' + x.qty + ' × $' + money(x.price) + '</small><small class="rscartcode">' + esc(x.code) + '</small></div>' +
+      '<strong>$' + money(x.qty * x.price) + '</strong><button type="button" class="mini" data-rscartdel="' + i + '" aria-label="Remove ' + esc(x.name) + ' from the order">✕</button></li>').join("") + '</ul>' +
+    '<label class="f">' + esc(saleRefLabel(c.channel)) + '<input id="rsCartRef" value="' + esc(c.ref) + '" placeholder="' + esc(saleRefHint(c.channel, c.paid)) + '" autocomplete="off" autocapitalize="none"></label>' +
+    '<div class="rscarttot"><span>' + (saleInvoiced(c.channel, c.paid) ? 'One Xero draft invoice' : 'Goes in the ' + esc(c.channel) + ' sales sheet') + '</span><strong>$' + money(tot) + '</strong></div>' +
+    '<p class="hostatus" id="rsCartMsg" role="status"></p>' +
+    '<div class="rscartgo"><button type="button" class="primary" id="rsCartGo">Take off all ' + n + ' item' + (n === 1 ? '' : 's') + '</button>' +
+    '<button type="button" class="linkbtn" data-rscartclear="1">Clear order</button></div>' +
+    '<p class="rscarthint">More items? Open the next one and tap 🛒 Add to order.</p></div>';
+}
 // Cost = items inside at their average cost; unknown if any item has no cost yet.
 const bundleCost = b => { const miss = b.items.filter(([c]) => !(Number((stockOf(c) || {}).avg) > 0)).map(([c]) => (stockOf(c) || {}).name || c); return { cost: b.items.reduce((t, [c, n]) => t + (Number((stockOf(c) || {}).avg) || 0) * n, 0), miss }; };
 function rsBundleMoney(b){
@@ -7498,6 +7530,7 @@ async function rsScan(){
 
 function renderRs(){
   const p = document.getElementById("rsPane");
+  if(rsCart && rsCart.items.length && rsOut.kind === "out" && rsOut.code && !rsOut.channel){ rsOut.channel = rsCart.channel; rsOut.paid = rsCart.paid; }
   if(!p) return;
   if(rsView === "source"){ // parts technicians asked for: price them, then mark them arrived
     if(!PT.loaded && !PT.err) setTimeout(loadParts, 0);
@@ -7613,7 +7646,10 @@ function renderRs(){
     (rsOut.kind === "out" && rsOut.channel === BIZ_CH ? '<label class="f">What is it for?<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. spare nozzle for our X1C printer"></label>'
       : '<label class="f">Note (optional)<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. anything to remember"></label>') +
     '<p class="rsafter" id="rsAfter">' + rsAfterHtml(s) + '</p>' +
-    '<div class="hoactions"><button type="button" class="primary" id="rsMove" style="grid-column:1 / -1">' + (rsOut.kind === "count" ? "Save count" : "Take off stock") + '</button></div>' +
+    '<div class="hoactions">' + (rsOut.kind === "out" && SALE_CH.test(rsOut.channel || "") && rsCart && rsCart.items.length
+        ? '<button type="button" class="primary" id="rsCartAdd" style="grid-column:1 / -1">🛒 Add to order (' + rsCart.items.length + ' in order)</button>'
+        : '<button type="button" class="primary" id="rsMove" style="grid-column:1 / -1">' + (rsOut.kind === "count" ? "Save count" : "Take off stock") + '</button>' +
+          (rsOut.kind === "out" && SALE_CH.test(rsOut.channel || "") ? '<button type="button" id="rsCartAdd" style="grid-column:1 / -1">🛒 Add to order (more items to come)</button>' : '')) + '</div>' +
     '<p class="hostatus" id="rsStatus2" role="status"></p>' +
     '<div class="rsalert"><label class="f">Low-stock alert at or below<input type="number" inputmode="decimal" min="0" step="any" id="rsMin" value="' + esc(s.min) + '"></label>' +
       (rsHas("location") ? '<label class="f rsboxf">Box<input id="rsLoc" value="' + esc(s.location || "") + '" placeholder="e.g. 3C" maxlength="20" autocapitalize="characters"></label>' : '') +
@@ -7773,6 +7809,7 @@ function renderRs(){
         <label class="f">Sort<select data-rssort="1">${[["sheet", "As listed"], ["name", "A to Z"], ["qty", "Lowest qty first"]].map(([v, t]) => '<option value="' + v + '"' + (rsSort === v ? " selected" : "") + '>' + t + '</option>').join("")}</select></label>
       </div>
 ` : ''}
+      ${rsCartHtml()}
       ${rsAdd ? rsAddFormHtml() : ''}
       ${stockBody}
     </div>
@@ -7871,6 +7908,7 @@ function rsMatchPart(text){
 
 const rsPane = document.getElementById("rsPane");
 rsPane.addEventListener("input", e => {
+  if(e.target.id === "rsCartRef" && rsCart){ rsCart.ref = e.target.value; return; }
   const t = e.target;
   if(t.dataset.rspick !== undefined){ rsPick.q = t.value; const ul = document.getElementById("rsPickList"); if(ul) ul.innerHTML = rsPickList(+t.dataset.rspick); return; }
   if(t.id === "rsToLib"){ rsOut.noLib = !t.checked; return; }
@@ -8116,6 +8154,50 @@ rsPane.addEventListener("click", async e => {
     finally{ const x = document.getElementById("rsBundleSell"); if(x) x.disabled = false; }
     return;
   }
+  if(b.id === "rsCartAdd"){
+    const s = stockOf(rsOut.code); if(!s) return;
+    const ch = rsOut.channel, paid = salePaid(ch, rsOut.paid), qn = Number(rsOut.qty), price = Number(salePriceOf(rsOut, s, ch));
+    if(!(qn > 0)){ rsStatus2("err", "Type how many (1 or more)."); return; }
+    if(!(price > 0)){ rsStatus2("err", "Type the price each."); return; }
+    if(rsCart && rsCart.items.length && (rsCart.channel !== ch || rsCart.paid !== paid)){ rsStatus2("err", "The open order is " + rsCart.channel + (SALE_PAID[rsCart.channel] ? " paid via " + salePaidVia(rsCart.channel, rsCart.paid) : "") + ". Take it off or clear it first."); return; }
+    if(!rsCart || !rsCart.items.length) rsCart = { channel: ch, paid, ref: "", items: [] };
+    if(String(rsOut.ref || "").trim()) rsCart.ref = String(rsOut.ref).trim();
+    const have = rsCart.items.find(x => x.code === s.code && x.price === price);
+    if(have) have.qty += qn; else rsCart.items.push({ code: s.code, name: s.name, qty: qn, price });
+    rsOut = { code: "", kind: "out", qty: 1, channel: "", note: "" }; rsBrowse = null; rsSheetFind = "";
+    renderRs(); toast("Added to the order (" + rsCart.items.length + " item" + (rsCart.items.length === 1 ? "" : "s") + "). Open the next item, or tap Take off all.");
+    const box = rsPane.querySelector(".rscart"); if(box) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  if(b.dataset.rscartdel !== undefined){ rsCart.items.splice(+b.dataset.rscartdel, 1); renderRs(); return; }
+  if(b.dataset.rscartclear){ if(!rsCart || !rsCart.items.length || confirm("Clear this order? Nothing has been taken off stock yet.")){ rsCart = null; renderRs(); } return; }
+  if(b.id === "rsCartGo"){
+    const c = rsCart; if(!c || !c.items.length) return;
+    const ref = String(c.ref || "").trim(), say = (k, t) => { const el = document.getElementById("rsCartMsg"); if(el){ el.className = "hostatus " + k; el.textContent = t; } };
+    if(saleRefNeeded(c.channel, c.paid) && !ref){ say("err", "Type the " + saleRefLabel(c.channel).replace("Customer", "customer") + "."); return; }
+    const short = c.items.filter(x => x.qty > rsQty(stockOf(x.code) || {}));
+    if(short.length && !confirm("Not enough of: " + short.map(x => x.name + " (" + rsQty(stockOf(x.code) || {}) + " left, need " + x.qty + ")").join(", ") + ". Take off anyway? Stock will go below zero.")) return;
+    b.disabled = true; say("", "Taking off " + c.items.length + " items...");
+    const done = [], logs = []; let fail = "";
+    for(const x of c.items){
+      try{
+        const out = await rsCall({ action: "stockMove", kind: "out", code: x.code, qty: x.qty, channel: c.channel, note: "Order of " + c.items.length + " items", by: rs.by || ME(), jobNo: "",
+          ref, price: x.price, paidVia: salePaidVia(c.channel, c.paid) });
+        if(out.result !== "success"){ fail = x.name + ": " + String(out.message || "unknown error").replace(/.$/, ""); break; }
+        done.push(x); if(out.salesLog && !logs.includes(out.salesLog)) logs.push(out.salesLog);
+      }catch(err){ fail = x.name + ": no connection?"; break; }
+    }
+    // The Xero draft covers exactly what came off stock, so a stop halfway never leaves an item invoiced but still in stock (or the other way round).
+    const xero = done.length && saleInvoiced(c.channel, c.paid) ? await saleInvoiceLines(c.channel, ref, done.map(x => ({ code: x.code, description: x.name, qty: x.qty, price: x.price }))) : "";
+    c.items = c.items.filter(x => !done.includes(x));
+    const text = (done.length ? done.length + " item" + (done.length === 1 ? "" : "s") + " taken off stock." : "") + logs.map(saleNote).join("") + xero +
+      (fail ? " ⚠️ Stopped at " + fail + ". " + (c.items.length ? "The rest are still in the order: tap Take off all again." : "") : "");
+    const bad = !!fail || logs.some(l => l.startsWith("err:")) || xero.includes("NOT made");
+    if(!c.items.length){ c.doneMsg = text.trim(); c.bad = bad; }
+    await loadStock(); renderRs();
+    if(c.items.length) say(bad ? "err" : "ok", text.trim());
+    return;
+  }
   if(b.id === "rsMove"){
     if(!rsOut.code){ rsStatus2("err", "Pick an item."); return; }
     if(rsOut.kind === "out" && !rsOut.channel){ rsStatus2("err", "Pick where it went."); return; }
@@ -8350,12 +8432,13 @@ function salePriceOf(st, s, ch){ return st.price != null && st.price !== "" ? st
 function saleNote(x){ return !x ? "" : x.startsWith("err:") ? " ⚠️ Stock saved, but NOT added to the sales sheet (" + x.slice(4) + "). Tell Nigel." : " 📒 Added to " + x + "."; }
 // Direct sale (WhatsApp / walk-in, or Carousell paid by Airwallex link): DRAFT Xero invoice via XeroLink.gs, never approved or sent.
 // Returns " 🧾 ..." text for the Done message. The server makes the LBL-WA / LBL-CR-YYYYMMDD-NN reference.
-async function saleInvoice(ch, ref, code, name, qty, price){
-  if(rsDemo) return " 🧾 Xero draft invoice made (demo).";
+async function saleInvoice(ch, ref, code, name, qty, price){ return saleInvoiceLines(ch, ref, [{ code, description: name, qty, price }]); }
+async function saleInvoiceLines(ch, ref, lines){
+  if(rsDemo) return " 🧾 Xero draft invoice made with " + lines.length + " line" + (lines.length === 1 ? "" : "s") + " (demo).";
   try{
     const x = await rsCall({ action: "xeroDraftInvoice", saveId: "xr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
       contact: ch === WA_CH ? ref : ref ? "Carousell: " + ref : "Carousell Sales", refType: ch === WA_CH ? "WA" : "CR",
-      lines: [{ code, description: name, qty, price }], by: rs.by || ME() });
+      lines, by: rs.by || ME() });
     return x && x.result === "success" ? " 🧾 Xero draft invoice " + x.invoiceNumber + " (" + x.reference + ") made." + (x.warning ? " ⚠️ " + x.warning : "")
       : " ⚠️ Stock saved, but the Xero invoice was NOT made (" + ((x && x.message) || "unknown error") + "). Tell Feo.";
   }catch(err){ return " ⚠️ Stock saved, but the Xero invoice was NOT made (no connection). Tell Feo."; }
