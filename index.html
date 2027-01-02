@@ -752,6 +752,14 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   body.mode-id .layout,body.mode-id .mobiletabs,body.mode-id #saveStatus,body.mode-id #hoView,body.mode-id #clView,body.mode-id #rsView,body.mode-id #stView,body.mode-id #dashView,body.mode-id #plView,body.mode-id #bbView,body.mode-id #asView,body.mode-id #pmView,body.locked #idView{display:none!important}
   .idphotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} .idphotos button{width:92px;height:92px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-2);color:var(--muted);font:inherit;font-size:12px} .idphotos img{width:100%;height:100%;object-fit:cover;display:block}
   .idtext{white-space:pre-wrap;overflow-wrap:anywhere;margin:0} .idreply{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--green-wash);white-space:pre-wrap;overflow-wrap:anywhere}
+  /* Suggestions form: clear gaps between questions, boxes and buttons */
+  #idPane .stage{padding:22px 24px 24px} #idPane .stage > .hint{margin:-6px 0 0}
+  .idform{display:grid;gap:22px} .idask{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .idform .f{display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;color:var(--ink);min-width:0} .idform .f small{font-weight:400;font-size:13px;color:var(--muted)}
+  .idform .f textarea{min-height:130px;font-weight:400} .idform .photos{gap:10px} .idform .addph{flex-direction:column;gap:4px;box-sizing:border-box}
+  .idform .addph.wide{width:100%;height:76px;flex-direction:row;gap:8px} .idform .hostatus{margin:0} .idform .addph:focus-within{outline:2px solid var(--green-600);outline-offset:2px} .idform .addph input{position:absolute;opacity:0;width:1px;height:1px}
+  #idPane .idbtns{display:flex;gap:10px;padding-top:18px;border-top:1px solid var(--line)} #idPane .idbtns button{min-width:120px;padding:0 20px} #idPane .idadd{margin:16px 0} #idPane .idadd button{padding:0 20px} #idPane .idadd{display:flex}
+  @media (max-width:700px){ #idPane .stage{padding:18px 16px 20px} .idask{grid-template-columns:1fr} #idPane .idbtns button{flex:1;min-width:0} #idPane .idadd button{flex:1} }
   #idPhoto{border:0;border-radius:14px;padding:10px;max-width:96vw;max-height:94vh} #idPhoto img{display:block;max-width:100%;max-height:80vh;margin:0 auto 10px}
   body.mode-pm #pmView{display:block}
   body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
@@ -6202,13 +6210,13 @@ function idFormHtml(){
   const chips = (k, list) => '<div class="chips" role="radiogroup">' + list.map(v => '<label class="chip"><input type="radio" name="id' + k + '" data-idr="' + k + '" value="' + v + '"' + (f[k] === v ? " checked" : "") + '>' + v + '</label>').join("") + '</div>';
   const ph = (src, attr) => '<div class="ph">' + (src ? '<img src="' + src + '" alt="Photo">' : '<span class="hint">Loading…</span>') + '<button type="button" ' + attr + ' aria-label="Remove photo"' + dis + '>×</button></div>';
   return '<div class="stage"><h2>' + (f.id ? 'Edit your suggestion' : 'New suggestion') + '</h2>' +
-    '<div class="f"><span>What is it about?</span>' + chips("about", ID_ABOUT) + '</div><div class="f" style="margin-top:10px"><span>What kind?</span>' + chips("kind", ID_KIND) + '</div>' +
-    '<label class="f" style="margin-top:10px">Your suggestion<textarea data-idtext="1" rows="5" maxlength="2000" placeholder="What is slow, missing or confusing? What would make it better?">' + esc(f.text) + '</textarea></label>' +
-    '<div class="f" style="margin-top:10px"><span>Photos or screenshots (optional, up to ' + ID_MAX + ')</span><div class="photos">' +
+    '<div class="idform"><div class="idask"><div class="f"><span>What is it about?</span>' + chips("about", ID_ABOUT) + '</div><div class="f"><span>What kind?</span>' + chips("kind", ID_KIND) + '</div></div>' +
+    '<label class="f">Your suggestion<textarea data-idtext="1" rows="5" maxlength="2000" placeholder="What is slow, missing or confusing? What would make it better?">' + esc(f.text) + '</textarea></label>' +
+    '<div class="f"><span>Photos or screenshots <small>optional, up to ' + ID_MAX + '</small></span><div class="photos">' +
       f.keep.map(p => ph(ID.pics[p], 'data-idkeepdel="' + esc(p) + '"')).join("") + f.photos.map((p, i) => ph(p, 'data-idphdel="' + i + '"')).join("") +
-      (n < ID_MAX ? '<label class="addph">📷 Add photos<input type="file" accept="image/*" multiple data-idphoto="1"' + dis + '></label>' : '') + '</div></div>' +
+      (n < ID_MAX ? '<label class="addph' + (n ? '' : ' wide') + '"><span aria-hidden="true">📷</span>Add photos<input type="file" accept="image/*" multiple data-idphoto="1"' + dis + '></label>' : '') + '</div></div>' +
     '<p class="hostatus err" role="alert"' + (ID.msg ? '' : ' hidden') + '>' + esc(ID.msg) + '</p>' +
-    '<div class="hoactions"><button type="button" class="primary" data-idsave="1"' + dis + '>' + (ID.busy ? 'Saving…' : f.id ? 'Save changes' : 'Send suggestion') + '</button><button type="button" data-idclose="1"' + dis + '>Cancel</button></div></div>';
+    '<div class="hoactions idbtns"><button type="button" class="primary" data-idsave="1"' + dis + '>' + (ID.busy ? 'Saving…' : f.id ? 'Save changes' : 'Send suggestion') + '</button><button type="button" data-idclose="1"' + dis + '>Cancel</button></div></div></div>';
 }
 function idPanel(x){
   const r = ID.reply[x.id] || { status: x.status, reply: x.reply };
@@ -6227,7 +6235,7 @@ function renderId(){
     return '<li class="rsrow' + (open ? ' open' : '') + '"><button type="button" class="rsrowbtn" data-idopen="' + esc(x.id) + '" aria-expanded="' + open + '"><span class="rsn">' + esc(line.length > 90 ? line.slice(0, 90) + "…" : line) +
       '<small>' + esc([x.by, x.date, x.about, x.kind].join(" · ")) + (x.photos.length ? ' · 📷 ' + x.photos.length : '') + (x.edited ? ' · edited' : '') + '</small></span><span class="tag ' + tag + '">' + esc(x.status) + '</span><span class="rschev" aria-hidden="true">›</span></button>' + (open ? idPanel(x) : '') + '</li>'; };
   pane.innerHTML = (ID.form ? idFormHtml() : '') + '<div class="stage"><h2>Suggestions</h2><p class="hint">Something slow, missing or confusing, on this site or in how we work? Tell us.</p>' +
-    (ID.form ? '' : '<div class="hoactions" style="margin:12px 0"><button type="button" class="primary" data-idnew="1">+ Add a suggestion</button></div>') +
+    (ID.form ? '' : '<div class="hoactions idadd"><button type="button" class="primary" data-idnew="1">+ Add a suggestion</button></div>') +
     (ID.err ? '<p class="hostatus err" role="alert">' + esc(ID.err) + '</p>' : '') +
     (list.length ? '<ul class="rslist">' + list.map(row).join("") + '</ul>' : '<p class="rsempty">' + (ID.loaded ? 'No suggestions yet. Be the first.' : ID.err ? '' : 'Loading…') + '</p>') + '</div>';
 }
