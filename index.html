@@ -4300,7 +4300,7 @@ async function loadParts(){
   PT.loading = false; partsBadge(); partsRefresh();
 }
 function partsRefresh(){
-  if(document.body.classList.contains("mode-dash") && !document.body.classList.contains("mode-req")) renderDash();
+  if(document.body.classList.contains("mode-dash")) renderDash();
   if(document.body.classList.contains("mode-rs") && rsView === "source") renderRs();
   if(PT.job && document.getElementById("partsDlg") && document.getElementById("partsDlg").open) renderPartsDlg();
 }
@@ -4954,6 +4954,7 @@ function partsAdminHtmlOld(){
 // Release: a job taken but not received yet goes back to New requests (the taker or an admin).
 const canRelease = j => canCancel(j) && j.status === "Confirmed" && !j.handover && !j.report && !j.savedReport;
 const releaseBtn = j => canRelease(j) ? '<button type="button" class="mini" data-release="' + esc(j.quoteNo) + '" data-who="' + esc(j.technician || "") + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === j.quoteNo ? 'Releasing…' : 'Release') + '</button>' : '';
+const partsBtn = j => canCancel(j) ? '<button type="button" class="mini" data-parts="' + esc(j.quoteNo) + '">Parts</button>' : '';
 function homeJobRow(j, showTech){
   const nx = jobNext(j), days = jobDays(j), lead = (DASH.data && DASH.data.leadDays) || 7;
   const tags = [
@@ -4968,7 +4969,7 @@ function homeJobRow(j, showTech){
       (tripOf(j) && (!showTech || NAV_OPEN[j.quoteNo]) ? navBlock(j, showTech) : '') +
       (showTech && tripOf(j) && !NAV_OPEN[j.quoteNo] ? '<div class="navbtns"><button type="button" class="navchip" data-navtoggle="' + esc(j.quoteNo) + '" aria-expanded="false">' + navSvg("pin") + 'Address</button></div>' : '') +
       '</div><div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') +
-    releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + (canCancel(j) ? '<button type="button" class="mini" data-parts="' + esc(j.quoteNo) + '">Parts</button>' : '') +
+    releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + partsBtn(j) +
     '<button type="button" class="' + (!showTech || isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div>' + (!showTech ? '<div class="pgfull">' + specSteps(j) + '</div>' : '') + '</li>';
 }
 function homeReqRow(r){
@@ -5012,9 +5013,9 @@ function specJobRow(j){
   const pill = late ? '<i class="reqtag bad">' + days + 'd overdue</i>' : days ? '<i class="reqtag">' + days + 'd since handover</i>' : '';
   const trip = tripOf(j) ? '<i class="reqtag warn">' + tripOf(j).label + '</i>' : isOnsiteJob(j) ? '<i class="reqtag">On-site</i>' : '';
   const stCls = late ? ' late' : partsWaiting(j.quoteNo).length && j.status === "In Progress" ? ' st-wait' : j.status === "Confirmed" && !j.handover ? ' st-recv' : ' st-prog';
-  return '<li class="sprow' + stCls + '"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') +
+  return '<li class="sprow' + stCls + '"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(j.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(j.name || "") + '</b> ' + pill + trip + (j.carePlan ? '<i class="reqtag ok">Care Plan</i>' : '') + partsTags(j.quoteNo) +
       '<small>' + esc(jobMachine(j) || j.serviceType || "") + '</small></div>' +
-      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + reqInfo(j) + navBlock(j, false) + specSteps(j) + '</li>';
+      '<div class="jlbtns">' + (canCancel(j) ? cancelBtn(j.quoteNo, (j.name || "") + ", " + (jobMachine(j) || "")) : '') + releaseBtn(j) + modeBtn(j) + mdrReadyBtn(j) + partsBtn(j) + '<button type="button" class="' + (isMine(j) ? 'primary ' : '') + 'mini" data-open="' + esc(j.quoteNo) + '" data-step="' + nx.mode + '">' + nx.label + ' →</button></div></div>' + reqInfo(j) + partsWaitBox(j.quoteNo) + navBlock(j, false) + specSteps(j) + '</li>';
 }
 function specReqRow(r){
   return '<li class="sprow st-new"><div class="sptop"><div class="jlmain"><span class="jobno">' + esc(String(r.quoteNo).replace(/^LBL-MDR-/, "")) + '</span><b>' + esc(r.name || "") + '</b> ' + (isCareReq(r) ? '<i class="reqtag ok">Care Plan</i>' : '') +
@@ -5022,6 +5023,7 @@ function specReqRow(r){
       '<div class="jlbtns">' + (isAdmin() ? cancelBtn(r.quoteNo, (r.name || "") + ", " + (r.machine || "")) : '') + reqModeBtn(r) + '<button type="button" class="primary mini" data-claim="' + esc(r.quoteNo) + '"' + (REQ.busy ? ' disabled' : '') + '>' + (REQ.busy === r.quoteNo ? 'Taking…' : "I'll take it") + '</button></div></div>' + reqInfo(r) + navBlock({ quoteNo: r.quoteNo, name: r.name, contact: r.contact, machine: r.machine }, false) + specSteps(r, true) + '</li>';
 }
 function specHtml(open, waiting){
+  if(!PT.loaded && !PT.err) setTimeout(loadParts, 0);
   loadProfiles();
   if(waiting !== null) return waiting;
   const lead = (DASH.data && DASH.data.leadDays) || 7, reqs = REQ.list || [];
