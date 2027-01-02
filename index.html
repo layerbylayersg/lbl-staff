@@ -604,6 +604,17 @@
   .drbar{width:min(44px,70%);background:var(--green-600);border-radius:4px 4px 0 0;min-height:0} .drv{font-size:12px;font-weight:600;color:var(--ink)}
   .drl{font-size:12.5px;color:var(--ink-2);position:relative;top:22px;height:0}
   .drecv + *{margin-top:28px}
+  .dtpt{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:8px}
+  .dtpty,.dtptp{position:relative;height:180px} .dtpty span{position:absolute;right:0;transform:translateY(-50%);font-size:11.5px;color:var(--ink-2)}
+  .dtptp{border-bottom:1px solid var(--line-strong)} .dtptp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .dtptp .g{stroke:var(--line);stroke-width:1} .dtptp .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .dtptp .l0{stroke:#1F2421;stroke-dasharray:5 4} .dtptp .l1{stroke:#3e7d2a} .dtptp .l2{stroke:#eda100}
+  .dtptp .dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--surface,#fff);box-sizing:content-box;transform:translate(-2px,-2px)}
+  .dot.d0{background:#1F2421} .dot.d1{background:#3e7d2a} .dot.d2{background:#eda100}
+  .dtptp .hit{position:absolute;top:0;bottom:0;border-radius:6px;outline-offset:-2px} .dtptp .hit:hover,.dtptp .hit:focus{background:rgb(0 0 0 / .04)}
+  .dtptx{grid-column:2;position:relative;height:22px} .dtptx span{position:absolute;top:6px;transform:translateX(-50%);font-size:12.5px;color:var(--ink-2)}
+  .sw.s0{background:none;border-top:2px dashed #1F2421;border-radius:0;height:0;width:14px}
+  .dtptsum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;font-size:13px;color:var(--ink-2)} .dtptsum b{color:var(--ink);font-weight:600}
   .dpipe{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
   .dpc{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px} .dpc b{font-size:26px;line-height:1.1} .dpc span{font-size:13px;color:var(--ink-2)}
   .dpc.late{border-color:#F3C9C9;background:var(--red-wash)} .dpc.late b{color:var(--red-ink)}
@@ -4089,6 +4100,7 @@ const DASH_CARDS = [
   { title: "3D Printing & Design", html: () => dashPrintHtml(), wide: true },
   { title: "Job mix, last 6 months", html: () => dashMixHtml() },
   { title: "Received, last 6 months", html: () => dashRecvHtml() },
+  { title: "Transport jobs, last 6 months", html: () => dashTptHtml() },
   { title: "Jobs in the pipeline now", html: () => dashPipeHtml() },
   { title: "Most serviced and most replaced", html: () => dashTopHtml() },
   { title: "Petrol claims", go: "claim", goLabel: "Open Petrol", html: () => clSummary().dash, wide: true }
@@ -4179,6 +4191,32 @@ function dashRecvHtml(){
       return '<div class="drcol" tabindex="0" data-tip="' + esc(dMonthName(m.month) + ": " + dMoney(v) + " received · " + (m.payments || 0) + " payments · " + (m.jobs || 0) + " jobs") + '">' +
         '<span class="drv">' + (show && v ? dMoney(v, 0) : "") + '</span><div class="drbar" style="height:' + Math.max(v ? 3 : 0, Math.round(v / max * 100)) + '%"></div><span class="drl">' + esc(dMonthName(m.month, true)) + '</span></div>';
     }).join("") + '</div>';
+}
+// MDR jobs that needed transport, per request month (Apps Script dashTransport_): all, 2-way, 1-way (from the job's Xero invoice).
+function dashTptHtml(){
+  const w = dWait(); if(w !== null) return w;
+  const rows = DASH.data.months.slice().reverse();
+  if(rows.some(m => m.transport === undefined)) return '<p class="hint">Needs the latest Apps Script.</p>';
+  if(rows.some(m => m.transport === null)) return '<p class="hint">Could not count transport jobs this time. Tap refresh.</p>';
+  const T = rows.map(m => m.transport), n = rows.length;
+  const max = Math.max(2, ...T.map(t => t.jobs)), step = max <= 6 ? 1 : max <= 12 ? 2 : 5, top = Math.ceil(max / step) * step;
+  const x = i => 4 + 92 * (n === 1 ? 0.5 : i / (n - 1)), y = v => 6 + 94 * (1 - v / top); // % of the plot box
+  let g = '', yl = '', dots = '', svg = '';
+  for(let v = 0; v <= top; v += step){ if(v) g += '<line class="g" x1="0" x2="100" y1="' + y(v) + '" y2="' + y(v) + '" vector-effect="non-scaling-stroke"/>'; yl += '<span style="top:' + y(v) + '%">' + v + '</span>'; }
+  [["jobs", 0], ["twoWay", 1], ["oneWay", 2]].forEach(([k, c]) => {
+    svg += '<polyline class="ln l' + c + '" vector-effect="non-scaling-stroke" points="' + T.map((t, i) => x(i) + ',' + y(t[k])).join(" ") + '"/>';
+    dots += T.map((t, i) => '<i class="dot d' + c + '" style="left:' + x(i) + '%;top:' + y(t[k]) + '%"></i>').join("");
+  });
+  const cw = 92 / Math.max(n - 1, 1);
+  const hits = rows.map((m, i) => { const t = T[i];
+    const tip = dMonthName(m.month) + ": " + t.jobs + " transport job" + (t.jobs === 1 ? "" : "s") + " · 2-way " + t.twoWay + " · 1-way " + t.oneWay + (t.unknown ? " · way not on invoice yet " + t.unknown : "");
+    return '<div class="hit" tabindex="0" style="left:' + Math.max(0, x(i) - cw / 2) + '%;width:' + cw + '%" data-tip="' + esc(tip) + '"></div>'; }).join("");
+  const s = '<div class="dtpty" aria-hidden="true">' + yl + '</div><div class="dtptp" role="img" aria-label="Transport jobs per month"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + g + svg + '</svg>' + dots + hits + '</div>' +
+    '<div class="dtptx" aria-hidden="true">' + rows.map((m, i) => '<span style="left:' + x(i) + '%">' + esc(dMonthName(m.month, true)) + '</span>').join("") + '</div>';
+  const sum = k => T.reduce((a, t) => a + t[k], 0), now = T[n - 1];
+  return '<div class="dlegend"><span><i class="sw s0"></i>All transport jobs</span><span><i class="sw s1"></i>2-way</span><span><i class="sw s2"></i>1-way</span></div>' +
+    '<div class="dtpt">' + s + '</div><div class="dtptsum"><span>This month <b>' + now.jobs + '</b></span><span>6 months <b>' + sum("jobs") + '</b> · 2-way <b>' + sum("twoWay") + '</b> · 1-way <b>' + sum("oneWay") + '</b></span>' +
+    (sum("unknown") ? '<span>Way not on invoice yet <b>' + sum("unknown") + '</b></span>' : '') + '</div>';
 }
 function dashPipeHtml(){
   const w = dWait(); if(w !== null) return w;
