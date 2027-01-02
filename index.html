@@ -4652,7 +4652,7 @@ function flFindShow(){
 }
 function flHit(v){ const s = flForm().elements.id; document.getElementById("flFind").value = ""; flFindShow(); s.value = v; s.dispatchEvent(new Event("input", { bubbles: true })); if(s.isConnected) s.focus(); }
 // Inventory and the rack scan: filament taken for our own printing is opened in the library in the same save.
-const flAsksOpen = (code, ch) => flOk() && /^FIL-/.test(code || "") && /^(Own use|Printing job)/i.test(ch || "");
+const flAsksOpen = (code, ch) => flOk() && /^FIL-/.test(code || "") && /^(Own use|Business use|Printing job)/i.test(ch || "");
 const flOpenTick = (id, off) => '<label class="flcheck"><input type="checkbox" id="' + id + '"' + (off ? '' : ' checked') + '> Opened for printing: add it to the Filament Library</label>';
 async function flOpenFrom(code, note, after){ // returns what went wrong, or ""
   await loadFilament(); if(FL.err || !FL.loaded) return FL.err || "Could not load the Filament Library. Try again.";
@@ -6978,7 +6978,7 @@ async function rsCall(body){
   const d = rsDemo, find = c => d.stock.find(s => s.code === c);
   if(body.action === "stockData") return { result: "success", stock: JSON.parse(JSON.stringify(d.stock)), history: d.history.slice(),
     merchants: d.history.map(x => x.merchant).filter((m, i, a) => a.indexOf(m) === i), staff: STAFF,
-    channels: ["Shopee", "Carousell", "Website", "Walk-in", "Printing job", "Repair job", "Own use", "Damaged / lost"], targetMargin: 0.3, features: ["direct", "location", "costOnly", "rename", "newLocation", "jobParts", "editCost", "recode"] };
+    channels: ["Shopee", "Carousell", "Website", "WhatsApp / walk-in", "Printing job", "Repair job", "Business use", "Damaged / lost"], targetMargin: 0.3, features: ["direct", "location", "costOnly", "rename", "newLocation", "jobParts", "editCost", "recode"] };
   if(body.action === "restockScan") return { result: "success", receipt: { merchant: "拓竹旗舰店", platform: "Taobao", date: clToday(), currency: "CNY",
     items: [ { raw: "拓竹 P2S 缓冲器", qty: 3, unitPrice: 160, code: "PART-BL-P2S-BUFFER", name: "Bambu Lab Buffer, P2S" },
              { raw: "拓竹 X1C 完整热端 0.4mm 硬化钢", qty: 1, unitPrice: 189, code: "PART-BL-X1C-COMPLETEHOTEND-HS04", name: "Bambu Lab Complete Hotend, Hardened Steel 0.4mm, X1C" } ],
@@ -7001,7 +7001,8 @@ async function rsCall(body){
     const before = s.qty;
     s.qty = body.kind === "count" ? q : s.qty - q;
     if(s.qty <= s.min && before > s.min) toast("📣 Telegram (demo): ⚠️ Low stock: " + s.name + ", " + s.qty + " left.");
-    return { result: "success", qty: s.qty };
+    const logs = body.kind === "out" && (body.channel === "Shopee" || (body.channel === "Carousell" && body.paidVia !== "Airwallex"));
+    return { result: "success", qty: s.qty, salesLog: logs ? body.channel + " Sales 2027 · " + new Date().toLocaleString("en-SG", { month: "short" }) + " 2027 (demo)" : "" };
   }
   if(body.action === "priceResearch") return { result: "success", recommended: 47.9, why: "about 3% under the typical Singapore price ($49.50) (demo)", low: 42, median: 49.5, floor: Math.ceil((body.cost || 0) / 0.7 * 10) / 10, target: 0.3,
     direct: { brand: "Bambu Lab", price: 29.99, currency: "USD", url: "https://asia.store.bambulab.com", gstIncluded: false, itemSgd: 38.69, shippingSgd: 32.25, shippingNote: "US$25 flat", gstSgd: 6.39, trueCost: 77.33 },
@@ -7378,7 +7379,9 @@ function renderRs(){
       rsJobOptions() +
       '</select><small class="rsjobhint">' + (PAST_JOBS.some(j => j.quoteNo === rsOut.job) && !JOBS.some(j => j.quoteNo === rsOut.job) ? 'Past job: taken off stock now and logged against this job. Its saved service report is not changed.' : 'Taken off stock now. The job\'s service report lists it and won\'t take it off again.') + (rsHas("pastJobs") ? '' : ' Past jobs show here after the Apps Script update (v10).') + '</small></label>' : '') +
     (rsOut.kind === "out" && flAsksOpen(s.code, rsOut.channel) ? flOpenTick("rsToLib", rsOut.noLib) : '') +
-    '<label class="f">Note / order no. (optional)<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. Shopee order 2610xxxx"></label>' +
+    rsSaleFields(s) +
+    (rsOut.kind === "out" && rsOut.channel === BIZ_CH ? '<label class="f">What is it for?<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. spare nozzle for our X1C printer"></label>'
+      : '<label class="f">Note (optional)<input data-rso="note" value="' + esc(rsOut.note) + '" placeholder="e.g. anything to remember"></label>') +
     '<p class="rsafter" id="rsAfter">' + rsAfterHtml(s) + '</p>' +
     '<div class="hoactions"><button type="button" class="primary" id="rsMove" style="grid-column:1 / -1">' + (rsOut.kind === "count" ? "Save count" : "Take off stock") + '</button></div>' +
     '<p class="hostatus" id="rsStatus2" role="status"></p>' +
@@ -7717,7 +7720,8 @@ rsPane.addEventListener("change", e => {
   if(t.dataset.rso){
     rsOut[t.dataset.rso] = t.value;
     if(t.dataset.rso === "code"){ rsOut.sellCode = ""; rsMarket = { code: "", loading: false, data: null, error: "" }; }
-    if(t.dataset.rso === "code" || t.dataset.rso === "kind" || t.dataset.rso === "channel" || t.dataset.rso === "job") renderRs();
+    if(t.dataset.rso === "channel") rsOut.price = "";
+    if(t.dataset.rso === "code" || t.dataset.rso === "kind" || t.dataset.rso === "channel" || t.dataset.rso === "job" || t.dataset.rso === "paid") renderRs();
     return;
   }
   if(t.dataset.rscost){ rs.costOnly = t.checked; rsDirty = true; renderRs(); return; }
@@ -7863,6 +7867,11 @@ rsPane.addEventListener("click", async e => {
     if(!rsOut.code){ rsStatus2("err", "Pick an item."); return; }
     if(rsOut.kind === "out" && !rsOut.channel){ rsStatus2("err", "Pick where it went."); return; }
     if(rsOut.kind === "out" && /^Repair/.test(rsOut.channel) && rsHas("jobParts") && !rsOut.job){ rsStatus2("err", "Pick which job the part is for."); return; }
+    const saleCh = rsOut.kind === "out" && SALE_CH.test(rsOut.channel || ""), paid = salePaid(rsOut.channel, rsOut.paid), invoiced = saleCh && saleInvoiced(rsOut.channel, paid);
+    const saleRef = String(rsOut.ref || "").trim(), salePrice = saleCh ? Number(salePriceOf(rsOut, stockOf(rsOut.code) || {}, rsOut.channel)) : 0;
+    if(saleCh && saleRefNeeded(rsOut.channel, paid) && !saleRef){ rsStatus2("err", "Type the " + saleRefLabel(rsOut.channel).replace("Customer", "customer") + "."); return; }
+    if(rsOut.kind === "out" && rsOut.channel === BIZ_CH && !String(rsOut.note || "").trim()){ rsStatus2("err", "Type what it is for."); return; }
+    if(saleCh && !(salePrice > 0)){ rsStatus2("err", "Type the price each."); return; }
     const qn = Number(rsOut.qty), held = rsQty(stockOf(rsOut.code) || {});
     if(String(rsOut.qty).trim() === "" || !isFinite(qn) || qn < 0 || (rsOut.kind === "out" && qn === 0)){
       rsStatus2("err", rsOut.kind === "count" ? "Type how many are on the shelf (0 if none)." : "Type how many went out (1 or more)."); return;
@@ -7879,13 +7888,15 @@ rsPane.addEventListener("click", async e => {
       }
       const forJob = rsOut.kind === "out" && /^Repair/.test(rsOut.channel) ? rsOut.job || "" : "";
       const tookQty = Number(rsOut.qty) || 1, tookCode = rsOut.code;
-      const out = await rsCall({ action: "stockMove", kind: rsOut.kind, code: rsOut.code, qty: rsOut.qty, channel: rsOut.channel, note: rsOut.note, by: rs.by, jobNo: forJob });
+      const out = await rsCall({ action: "stockMove", kind: rsOut.kind, code: rsOut.code, qty: rsOut.qty, channel: rsOut.channel, note: rsOut.note, by: rs.by, jobNo: forJob,
+        ref: saleCh ? saleRef : "", price: saleCh ? salePrice : "", paidVia: saleCh ? salePaidVia(rsOut.channel, paid) : "" });
       if(out.result !== "success"){ rsStatus2("err", "NOT saved: " + out.message); return; }
       const name = (stockOf(rsOut.code) || {}).name || rsOut.code;
+      const xero = invoiced ? await saleInvoice(rsOut.channel, saleRef, tookCode, name, tookQty, salePrice) : "";
       rsOut = { code: rsOut.code, kind: rsOut.kind, qty: rsOut.kind === "count" ? out.qty : 1, channel: "", note: "", priceOpen: rsOut.priceOpen }; // keep the item open to see the result
       await loadStock();
       if(forJob){ const j = JOBS.find(x => x.quoteNo === forJob); if(j){ j.taken = j.taken || []; const t = j.taken.find(x => x.code === tookCode); t ? t.qty += tookQty : j.taken.push({ code: tookCode, name, qty: tookQty }); } } // the report shows it at once
-      rsStatus2("ok", name + ": " + out.qty + " left." + (forJob ? " Noted for " + forJob + "." : ""));
+      rsStatus2((out.salesLog && out.salesLog.startsWith("err:")) || xero.includes("NOT made") ? "err" : "ok", name + ": " + out.qty + " left." + (forJob ? " Noted for " + forJob + "." : "") + saleNote(out.salesLog) + xero);
     }catch(err){ rsStatus2("err", "NOT saved: no connection? Try again."); }
     finally{ const s = document.getElementById("rsMove"); if(s) s.disabled = false; }
     return;
@@ -8067,8 +8078,50 @@ function qtClose(){ qt = null; document.body.classList.remove("qt-on"); const v 
 const qtLoc = s => String(s.location || "").trim().toUpperCase();
 const qtOpenJobs = () => JOBS.filter(j => j.status !== "Completed" && !/cancel/i.test(j.status || ""));
 function qtChannels(){
-  const ch = (RS.channels && RS.channels.length ? RS.channels : ["Shopee", "Carousell", "Website", "Walk-in", "Printing job", "Own use", "Damaged / lost"]).filter(c => !/^Repair/i.test(c));
+  const ch = (RS.channels && RS.channels.length ? RS.channels : ["Shopee", "Carousell", "Website", "WhatsApp / walk-in", "Printing job", "Business use", "Damaged / lost"]).filter(c => !/^Repair/i.test(c));
   return { sale: ch.filter(c => QT_SALE.test(c)), other: ch.filter(c => !QT_SALE.test(c)) };
+}
+// Shopee / Carousell sale: order ID (saved in Ref), price each (from the Stock tab, can be changed), and for Carousell how it was paid.
+// Shopee and Carousell-checkout sales also go into that month's tab of the yearly Shopee / Carousell Sales sheet (server side).
+const WA_CH = "WhatsApp / walk-in", BIZ_CH = "Business use";
+const SALE_CH = /^(Shopee|Carousell|WhatsApp \/ walk-in)$/;
+const SALE_PAID = { Carousell: [["Carousell", "Carousell checkout"], ["Airwallex", "Airwallex link"]], [WA_CH]: [["Airwallex", "Airwallex link"], ["PayNow", "PayNow"], ["Cash", "Cash"]] };
+function salePaid(ch, v){ const o = SALE_PAID[ch]; return !o ? "" : o.some(x => x[0] === v) ? v : o[0][0]; }
+function saleListPrice(s, ch){ return ch === "Shopee" ? Number(s.sell) || 0 : Number(s.direct) || Number(s.sell) || 0; }
+function saleRefLabel(ch){ return ch === WA_CH ? "Customer name or phone" : ch === "Carousell" ? "Carousell order ID" : "Shopee order ID"; }
+function saleRefHint(ch, paid){ return ch === "Shopee" ? "e.g. 261221GD7E61H3" : ch === WA_CH ? "e.g. Jason Tan, WA: Jay, or 9123 4567" : paid === "Airwallex" ? "Carousell username (optional)" : "e.g. O872e4192-e3e7-4713-..."; }
+function saleRefNeeded(ch, paid){ return !(ch === "Carousell" && paid === "Airwallex"); }
+function saleInvoiced(ch, paid){ return ch === WA_CH || (ch === "Carousell" && paid === "Airwallex"); } // the rest go in the monthly sales sheet
+function salePaidVia(ch, paid){ return ch === "Carousell" ? (paid === "Airwallex" ? "Airwallex" : "Carousell checkout") : ch === WA_CH ? paid : ""; }
+function salePriceOf(st, s, ch){ return st.price != null && st.price !== "" ? st.price : money(saleListPrice(s, ch)); }
+function saleNote(x){ return !x ? "" : x.startsWith("err:") ? " ⚠️ Stock saved, but NOT added to the sales sheet (" + x.slice(4) + "). Tell Nigel." : " 📒 Added to " + x + "."; }
+// Direct sale (WhatsApp / walk-in, or Carousell paid by Airwallex link): DRAFT Xero invoice via XeroLink.gs, never approved or sent.
+// Returns " 🧾 ..." text for the Done message. The server makes the LBL-WA / LBL-CR-YYYYMMDD-NN reference.
+async function saleInvoice(ch, ref, code, name, qty, price){
+  if(rsDemo) return " 🧾 Xero draft invoice made (demo).";
+  try{
+    const x = await rsCall({ action: "xeroDraftInvoice", saveId: "xr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+      contact: ch === WA_CH ? ref : ref ? "Carousell: " + ref : "Carousell Sales", refType: ch === WA_CH ? "WA" : "CR",
+      lines: [{ code, description: name, qty, price }], by: rs.by || ME() });
+    return x && x.result === "success" ? " 🧾 Xero draft invoice " + x.invoiceNumber + " (" + x.reference + ") made." + (x.warning ? " ⚠️ " + x.warning : "")
+      : " ⚠️ Stock saved, but the Xero invoice was NOT made (" + ((x && x.message) || "unknown error") + "). Tell Feo.";
+  }catch(err){ return " ⚠️ Stock saved, but the Xero invoice was NOT made (no connection). Tell Feo."; }
+}
+function qtSaleFields(item){
+  const ch = qt.why.startsWith("ch:") ? qt.why.slice(3) : "";
+  if(ch === BIZ_CH) return '<h2>What is it for?</h2><label class="qtfind"><span class="sr">What is it for?</span><input id="qtNote" value="' + esc(qt.note || "") + '" placeholder="e.g. spare nozzle for our X1C printer" autocomplete="off"></label>';
+  if(!SALE_CH.test(ch)) return "";
+  const paid = salePaid(ch, qt.paid);
+  return (SALE_PAID[ch] ? '<h2>Paid via</h2><div class="qtgrid">' + SALE_PAID[ch].map(([v, l]) => '<button class="qtchip' + (paid === v ? " on" : "") + '" data-qtpaid="' + v + '">' + l + '</button>').join("") + '</div>' : '') +
+    '<h2>' + esc(saleRefLabel(ch)) + '</h2><label class="qtfind"><span class="sr">' + esc(saleRefLabel(ch)) + '</span><input id="qtRef" value="' + esc(qt.ref || "") + '" placeholder="' + esc(saleRefHint(ch, paid)) + '" autocomplete="off" autocapitalize="none"></label>' +
+    '<h2>Price each ($)</h2><label class="qtfind"><span class="sr">Price each</span><input id="qtPrice" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(salePriceOf(qt, item, ch)) + '"></label>';
+}
+function rsSaleFields(s){
+  if(rsOut.kind !== "out" || !SALE_CH.test(rsOut.channel || "")) return "";
+  const ch = rsOut.channel, paid = salePaid(ch, rsOut.paid);
+  return (SALE_PAID[ch] ? '<div class="f"><span>Paid via</span><div class="chips" role="radiogroup" aria-label="Paid via">' + SALE_PAID[ch].map(([v, l]) => '<label class="chip"><input type="radio" name="rspaid" data-rso="paid" value="' + v + '"' + (paid === v ? " checked" : "") + '>' + l + '</label>').join("") + '</div></div>' : '') +
+    '<label class="f">' + esc(saleRefLabel(ch)) + '<input data-rso="ref" value="' + esc(rsOut.ref || "") + '" placeholder="' + esc(saleRefHint(ch, paid)) + '" autocomplete="off"></label>' +
+    '<label class="f">Price each ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-rso="price" value="' + esc(salePriceOf(rsOut, s, ch)) + '"></label>';
 }
 function qtWhyLabel(w){ if(w.startsWith("job:")){ const j = JOBS.find(x => "job:" + x.quoteNo === w); return "Repair " + w.slice(4) + (j && j.name ? " (" + j.name + ")" : ""); } return w.slice(3); }
 function qtRender(){
@@ -8105,6 +8158,7 @@ function qtRender(){
       '<h2>Repair job</h2><div class="qtlist">' + (jobs.length ? jobs.map(j => chip("job:" + j.quoteNo, (j.name || j.quoteNo) + (j.model ? " · " + j.model : ""), j.quoteNo)).join("") : '<p class="qthint">No open jobs.</p>') + '</div>' +
       (ch.sale.length ? '<h2>Sale</h2><div class="qtgrid">' + ch.sale.map(c => chip("ch:" + c, c)).join("") + '</div>' : '') +
       (ch.other.length ? '<h2>Other</h2><div class="qtgrid">' + ch.other.map(c => chip("ch:" + c, c)).join("") + '</div>' : '') +
+      qtSaleFields(item) +
       (qt.why.startsWith("ch:") && flAsksOpen(item.code, qt.why.slice(3)) ? flOpenTick("qtToLib", qt.noLib) : '') +
       '<p class="qtsum">' + (qt.why ? 'Takes <b>' + qt.qty + '</b> off (' + held + ' → <b>' + (held - qt.qty) + '</b>) for <b>' + esc(qtWhyLabel(qt.why)) + '</b>.' : "Pick what it's for.") + '</p>' +
       (qt.msg ? '<p class="qterr">' + esc(qt.msg) + '</p>' : '') +
@@ -8112,8 +8166,8 @@ function qtRender(){
   }
   if(qt.screen === "done" && item){
     h += '<div class="qtdone"><div class="qttick">✓</div><h2>Taken out</h2><p>' + qt.qty + ' × ' + esc(item.name) + '<br>' + (qt.bin ? 'Bin ' + esc(qt.bin) : 'Stock') + ' now has <b>' + rsQty(item) + '</b> left<br>For: ' + esc(qtWhyLabel(qt.why)) + '</p>' +
-      (qt.xero ? (qt.xero.startsWith("ok:") ? '<p class="qthint">🧾 Xero draft invoice <b>' + esc(qt.xero.slice(3)) + '</b> made for Carousell Sales. Check the price and approve it in Xero.</p>'
-        : '<p class="qterr">Stock is saved, but the Xero draft invoice was NOT made (' + esc(qt.xero.slice(4)) + '). Make it in Xero by hand.</p>') : '') +
+      (qt.xero ? '<p class="' + (qt.xero.includes("NOT made") ? "qterr" : "qthint") + '">' + esc(qt.xero.trim()) + '</p>' : '') +
+      (qt.sales ? '<p class="' + (qt.sales.startsWith("err:") ? "qterr" : "qthint") + '">' + esc(saleNote(qt.sales).trim()) + '</p>' : '') +
       (qt.from === "bin" ? '<button class="qtgo qtalt" data-qt="again">Take another from bin ' + esc(qt.bin) + '</button><button class="qtgo qtalt" data-qt="rack">Back to rack</button>' : '<button class="qtgo qtalt" data-qt="rack">Search again</button>') + '</div>';
   }
   v.innerHTML = h + '</div>';
@@ -8130,6 +8184,9 @@ function qtResults(){
 }
 function qtTyped(e){
   if(qt && e.target.id === "qtToLib") qt.noLib = !e.target.checked;
+  if(qt && e.target.id === "qtRef"){ qt.ref = e.target.value; return; }
+  if(qt && e.target.id === "qtPrice"){ qt.price = e.target.value; return; }
+  if(qt && e.target.id === "qtNote"){ qt.note = e.target.value; return; }
   if(!qt || e.target.id !== "qtFind") return;
   qt.find = e.target.value;
   const res = document.getElementById("qtRes"), rack = document.getElementById("qtRackWrap");
@@ -8142,8 +8199,9 @@ async function qtClick(e){
   if(a === "close"){ qtClose(); return; }
   if(a === "back"){ qt.screen = qt.screen === "why" ? qt.from : "rack"; qt.msg = ""; qtRender(); return; }
   if(b.dataset.qtbin){ qt.bin = b.dataset.qtbin; qt.screen = "bin"; qtRender(); window.scrollTo(0, 0); return; }
-  if(b.dataset.qtcode){ qt.from = qt.screen === "bin" ? "bin" : "rack"; if(qt.from === "rack") qt.bin = qtLoc(stockOf(b.dataset.qtcode) || {}); qt.code = b.dataset.qtcode; qt.qty = 1; qt.noLib = false; qt.why = qt.last; qt.msg = ""; qt.xero = ""; qt.screen = "why"; qtRender(); window.scrollTo(0, 0); return; }
-  if(b.dataset.qtwhy){ qt.why = b.dataset.qtwhy; qtRender(); return; }
+  if(b.dataset.qtcode){ qt.from = qt.screen === "bin" ? "bin" : "rack"; if(qt.from === "rack") qt.bin = qtLoc(stockOf(b.dataset.qtcode) || {}); qt.code = b.dataset.qtcode; qt.qty = 1; qt.noLib = false; qt.why = qt.last; qt.msg = ""; qt.xero = ""; qt.sales = ""; qt.ref = ""; qt.price = ""; qt.note = ""; qt.screen = "why"; qtRender(); window.scrollTo(0, 0); return; }
+  if(b.dataset.qtwhy){ qt.why = b.dataset.qtwhy; qt.price = ""; qt.ref = ""; qtRender(); return; }
+  if(b.dataset.qtpaid){ qt.paid = b.dataset.qtpaid; qtRender(); return; }
   if(a === "minus"){ qt.qty = Math.max(1, qt.qty - 1); qtRender(); return; }
   if(a === "plus"){ qt.qty = Math.min(Math.max(1, rsQty(item)), qt.qty + 1); qtRender(); return; }
   if(a === "again"){ qt.screen = "bin"; qtRender(); return; }
@@ -8157,20 +8215,19 @@ async function qtClick(e){
       const bad = await flOpenFrom(item.code, "Rack scan" + (qt.bin ? " · bin " + qt.bin : " · search"), async () => { if(!qt) return; qt.xero = ""; qt.last = qt.why; await loadStock(); if(qt){ qt.screen = "done"; qtRender(); } });
       if(qt){ qt.busy = false; if(bad) qt.msg = "NOT saved: " + bad; qtRender(); } return;
     }
+    const sale = !isJob && SALE_CH.test(channel), paid = salePaid(channel, qt.paid), invoiced = sale && saleInvoiced(channel, paid), purpose = channel === BIZ_CH ? String(qt.note || "").trim() : "";
+    const ref = String(qt.ref || "").trim(), price = sale ? Number(salePriceOf(qt, item, channel)) : 0;
+    if(sale && saleRefNeeded(channel, paid) && !ref){ qt.msg = "Type the " + saleRefLabel(channel).replace("Customer", "customer") + "."; qtRender(); return; }
+    if(channel === BIZ_CH && !purpose){ qt.msg = "Type what it is for."; qtRender(); return; }
+    if(sale && !(price > 0)){ qt.msg = "Type the price each."; qtRender(); return; }
     qt.busy = true; qt.msg = ""; qtRender();
     try{
-      const out = await rsCall({ action: "stockMove", kind: "out", code: item.code, qty: qt.qty, channel, note: "Rack scan" + (qt.bin ? " · bin " + qt.bin : " · search"), by: rs.by || ME(), jobNo });
+      const out = await rsCall({ action: "stockMove", kind: "out", code: item.code, qty: qt.qty, channel, note: (purpose ? purpose + " · " : "") + "Rack scan" + (qt.bin ? " · bin " + qt.bin : " · search"), by: rs.by || ME(), jobNo,
+        ref: sale ? ref : "", price: sale ? price : "", paidVia: sale ? salePaidVia(channel, paid) : "" });
       if(out.result !== "success"){ qt.msg = "NOT saved: " + (out.message || "unknown error"); return; }
       if(jobNo){ const j = JOBS.find(x => x.quoteNo === jobNo); if(j){ j.taken = j.taken || []; const t = j.taken.find(x => x.code === item.code); t ? t.qty += qt.qty : j.taken.push({ code: item.code, name: item.name, qty: qt.qty }); } }
-      qt.xero = "";
-      if(!rsDemo && /^carousell/i.test(channel)){ // Carousell sale: DRAFT Xero invoice via XeroLink.gs (never approved or sent)
-        const price = Number(item.direct) || Number(item.sell) || 0;
-        try{
-          const x = await rsCall({ action: "xeroDraftInvoice", saveId: "xr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), contact: "Carousell Sales",
-            reference: "Carousell · " + item.code, lines: [{ code: item.code, description: item.name, qty: qt.qty, price }], by: rs.by || ME() });
-          qt.xero = x && x.result === "success" ? "ok:" + x.invoiceNumber : "err:" + ((x && x.message) || "unknown error");
-        }catch(err){ qt.xero = "err:no connection"; }
-      }
+      qt.xero = ""; qt.sales = out.salesLog || "";
+      if(invoiced) qt.xero = await saleInvoice(channel, ref, item.code, item.name, qt.qty, price);
       qt.last = qt.why; await loadStock(); qt.screen = "done";
     }catch(err){ qt.msg = "NOT saved: no connection? Try again."; }
     finally{ if(qt){ qt.busy = false; qtRender(); } }
