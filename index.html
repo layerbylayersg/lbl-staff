@@ -760,7 +760,7 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   .idform .addph.wide{width:100%;height:76px;flex-direction:row;gap:8px} .idform .hostatus{margin:0} .idform .addph:focus-within{outline:2px solid var(--green-600);outline-offset:2px} .idform .addph input{position:absolute;opacity:0;width:1px;height:1px}
   #idPane .idbtns{display:flex;gap:10px;padding-top:18px;border-top:1px solid var(--line)} #idPane .idbtns button{min-width:120px;padding:0 20px} #idPane .idadd{margin:16px 0} #idPane .idadd button{padding:0 20px} #idPane .idadd{display:flex}
   @media (max-width:700px){ #idPane .stage{padding:18px 16px 20px} .idask{grid-template-columns:1fr} #idPane .idbtns button{flex:1;min-width:0} #idPane .idadd button{flex:1} }
-  #idPhoto{border:0;border-radius:14px;padding:10px;max-width:96vw;max-height:94vh} #idPhoto img{display:block;max-width:100%;max-height:80vh;margin:0 auto 10px}
+  #idPhoto{border:0;border-radius:14px;padding:10px;max-width:96vw;max-height:94vh} #idPhoto video{display:block;max-width:100%;max-height:74vh;margin:0 auto 10px;background:#000} .idvid{display:block;font-size:26px;line-height:1.2;color:var(--green-ink);text-align:center} .idform .ph .idvid{padding-top:22px} #idPhoto img{display:block;max-width:100%;max-height:80vh;margin:0 auto 10px}
   body.mode-pm #pmView{display:block}
   body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
   .pmcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em}
@@ -3529,9 +3529,9 @@ async function hoPdf(){
 const fileToBase64 = f => new Promise((ok, fail) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = fail; fr.readAsDataURL(f); });
 
 // Sends one video to the private handover folder in 4 MB pieces; returns its Drive link.
-async function uploadVideo(file, progress){
+async function uploadVideo(file, progress, begin){ // begin = another form's first call (Suggestions)
   const CHUNK = 4 * 1024 * 1024;
-  const start = await callSheet({ action:"handoverUpload", kind: hoKind, quoteNo: ho.quoteNo, name: file.name, mimeType: file.type, size: file.size });
+  const start = await callSheet(Object.assign(begin || { action:"handoverUpload", kind: hoKind, quoteNo: ho.quoteNo }, { name: file.name, mimeType: file.type || "video/mp4", size: file.size }));
   if(start.result !== "success") throw new Error(isAuthMsg(start.message) ? start.message : "Video upload: " + start.message);
   for(let offset = 0; offset < file.size; offset += CHUNK){
     progress(Math.round(offset / file.size * 100));
@@ -4094,11 +4094,12 @@ const dPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function dashMonthHtml(){
   const w = dWait(); if(w !== null) return w;
   const M = DASH.data.months, idx = (+dashMonth || 0), m = M[idx] || {}, prev = M[idx + 1] || {};
-  const delta = (a, b) => { if(idx === 0 || a === null || b === null || b === undefined || !b) return ""; // the current month isn't over: no comparison const d = Math.round((a - b) / b * 100);
+  const delta = (a, b) => { if(idx === 0 || a === null || b === null || b === undefined || !b) return ""; // the current month isn't over: no comparison
+    const d = Math.round((a - b) / b * 100);
     return '<em class="' + (d >= 0 ? "dup" : "ddown") + '">' + (d >= 0 ? "▲ " : "▼ ") + Math.abs(d) + '% vs ' + esc(dMonthName(prev.month, true)) + '</em>'; };
   const tile = (n, label, sub, cls) => '<div class="dtile' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
   const hasMoney = m.received !== null && m.received !== undefined;
-  return '<div class="cldtop"><div class="cldtotal"><span>' + esc(dMonthName(m.month || "2000-01")) + (idx === 0 ? ' · so far' : ' · vs ' + esc(dMonthName(prev.month || "2000-01"))) + '</span></div>' +
+  return '<div class="cldtop"><div class="cldtotal"><span>' + esc(dMonthName(m.month || "2000-01")) + (idx === 0 ? ' · so far' : prev.month ? ' · vs ' + esc(dMonthName(prev.month)) : '') + '</span></div>' +
       '<select class="dashmsel" data-dashmonthsel="1" aria-label="Month">' + M.map((x, i) => '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + esc((i === 0 ? "This month · " : i === 1 ? "Last month · " : "") + dMonthName(x.month)) + '</option>').join("") + '</select></div>' +
     '<div class="dtiles">' +
       (hasMoney ? tile(dMoney(m.received), "Received", (m.payments || 0) + " payment" + (m.payments === 1 ? "" : "s") + " in Xero " + delta(m.received, prev.received), "money")
@@ -6195,7 +6196,8 @@ function pmPanel(p){
       '<button type="button" data-pmcopyone="' + esc(p.code) + '">Copy code</button></div></div>';
 }
 // ===== Suggestions: anyone suggests an improvement or feature (site or process), with photos; admins set the status and reply =====
-const ID_ABOUT = ["Staff site", "Work process"], ID_KIND = ["Improvement", "New feature"], ID_STATUS = ["New", "Planned", "Done", "Not now"], ID_MAX = 4;
+const ID_ABOUT = ["Staff site", "Work process"], ID_KIND = ["Improvement", "New feature"], ID_STATUS = ["New", "Planned", "Done", "Not now"], ID_MAX = 4, ID_MAX_VIDEO = 100 * 1024 * 1024; // same cap as Suggestions.gs
+const idIsVid = p => /^video:/.test(p); // a saved video is listed as "video:<file id>"
 function idBlank(){ return { list: [], loaded: false, loading: false, err: "", open: "", form: null, pics: {}, reply: {}, busy: false, msg: "" }; }
 var ID = idBlank();
 const idMine = x => x.by.toLowerCase() === String(ME() || "").toLowerCase();
@@ -6206,22 +6208,22 @@ async function loadIdeas(){
   s.loading = false; if(!s.form) renderId(); // never redraw while someone is typing
 }
 function idFormHtml(){
-  const f = ID.form, n = f.keep.length + f.photos.length, dis = ID.busy ? " disabled" : "";
+  const f = ID.form, n = f.keep.length + f.photos.length + f.videos.length, dis = ID.busy ? " disabled" : "";
   const chips = (k, list) => '<div class="chips" role="radiogroup">' + list.map(v => '<label class="chip"><input type="radio" name="id' + k + '" data-idr="' + k + '" value="' + v + '"' + (f[k] === v ? " checked" : "") + '>' + v + '</label>').join("") + '</div>';
-  const ph = (src, attr) => '<div class="ph">' + (src ? '<img src="' + src + '" alt="Photo">' : '<span class="hint">Loading…</span>') + '<button type="button" ' + attr + ' aria-label="Remove photo"' + dis + '>×</button></div>';
+  const ph = (src, attr, vid) => '<div class="ph">' + (vid ? (src ? '<video src="' + src + '" muted playsinline preload="metadata"></video>' : '<span class="idvid">▶</span>') + '<span class="vtag">Video</span>' : src ? '<img src="' + src + '" alt="Photo">' : '<span class="hint">Loading…</span>') + '<button type="button" ' + attr + ' aria-label="Remove ' + (vid ? 'video' : 'photo') + '"' + dis + '>×</button></div>';
   return '<div class="stage"><h2>' + (f.id ? 'Edit your suggestion' : 'New suggestion') + '</h2>' +
     '<div class="idform"><div class="idask"><div class="f"><span>What is it about?</span>' + chips("about", ID_ABOUT) + '</div><div class="f"><span>What kind?</span>' + chips("kind", ID_KIND) + '</div></div>' +
     '<label class="f">Your suggestion<textarea data-idtext="1" rows="5" maxlength="2000" placeholder="What is slow, missing or confusing? What would make it better?">' + esc(f.text) + '</textarea></label>' +
-    '<div class="f"><span>Photos or screenshots <small>optional, up to ' + ID_MAX + '</small></span><div class="photos">' +
-      f.keep.map(p => ph(ID.pics[p], 'data-idkeepdel="' + esc(p) + '"')).join("") + f.photos.map((p, i) => ph(p, 'data-idphdel="' + i + '"')).join("") +
-      (n < ID_MAX ? '<label class="addph' + (n ? '' : ' wide') + '"><span aria-hidden="true">📷</span>Add photos<input type="file" accept="image/*" multiple data-idphoto="1"' + dis + '></label>' : '') + '</div></div>' +
+    '<div class="f"><span>Photos, screenshots or videos <small>optional, up to ' + ID_MAX + ', videos under 100 MB</small></span><div class="photos">' +
+      f.keep.map(p => ph(ID.pics[p], 'data-idkeepdel="' + esc(p) + '"', idIsVid(p))).join("") + f.photos.map((p, i) => ph(p, 'data-idphdel="' + i + '"')).join("") + f.videos.map((v, i) => ph(v.url, 'data-idviddel="' + i + '"', true)).join("") +
+      (n < ID_MAX ? '<label class="addph' + (n ? '' : ' wide') + '"><span aria-hidden="true">📷</span>' + (n ? 'Add more' : 'Add photos or videos') + '<input type="file" accept="image/*,video/*" multiple data-idphoto="1"' + dis + '></label>' : '') + '</div></div>' +
     '<p class="hostatus err" role="alert"' + (ID.msg ? '' : ' hidden') + '>' + esc(ID.msg) + '</p>' +
     '<div class="hoactions idbtns"><button type="button" class="primary" data-idsave="1"' + dis + '>' + (ID.busy ? 'Saving…' : f.id ? 'Save changes' : 'Send suggestion') + '</button><button type="button" data-idclose="1"' + dis + '>Cancel</button></div></div></div>';
 }
 function idPanel(x){
   const r = ID.reply[x.id] || { status: x.status, reply: x.reply };
   return '<div class="rspanel"><p class="idtext">' + esc(x.text) + '</p>' +
-    (x.photos.length ? '<div class="idphotos">' + x.photos.map((p, i) => '<button type="button" data-idbig="' + esc(p) + '" aria-label="Open photo ' + (i + 1) + '">' + (ID.pics[p] ? '<img src="' + ID.pics[p] + '" alt="">' : 'Loading…') + '</button>').join("") + '</div>' : '') +
+    (x.photos.length ? '<div class="idphotos">' + x.photos.map((p, i) => '<button type="button" data-idbig="' + esc(p) + '" aria-label="' + (idIsVid(p) ? 'Play video ' : 'Open photo ') + (i + 1) + '">' + (idIsVid(p) ? '<span class="idvid">▶</span>Play video' : ID.pics[p] ? '<img src="' + ID.pics[p] + '" alt="">' : 'Loading…') + '</button>').join("") + '</div>' : '') +
     (x.reply ? '<div class="idreply"><b>' + esc(x.replyBy || "Admin") + ':</b> ' + esc(x.reply) + '</div>' : '') +
     (idMine(x) && x.status !== "Done" ? '<div class="hoactions"><button type="button" data-idedit="' + esc(x.id) + '">Edit</button></div>' : '') +
     (isAdmin() ? '<div class="grid" style="margin-top:12px"><label class="f">Status<select data-idrs="' + esc(x.id) + '">' + ID_STATUS.map(s => '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>').join("") + '</select></label>' +
@@ -6233,7 +6235,7 @@ function renderId(){
   const closed = x => x.status === "Done" || x.status === "Not now", list = ID.list.filter(x => !closed(x)).concat(ID.list.filter(closed));
   const row = x => { const open = ID.open === x.id, tag = { "New": "warn", "Planned": "", "Done": "ok", "Not now": "off" }[x.status] || "", line = x.text.replace(/\s+/g, " ");
     return '<li class="rsrow' + (open ? ' open' : '') + '"><button type="button" class="rsrowbtn" data-idopen="' + esc(x.id) + '" aria-expanded="' + open + '"><span class="rsn">' + esc(line.length > 90 ? line.slice(0, 90) + "…" : line) +
-      '<small>' + esc([x.by, x.date, x.about, x.kind].join(" · ")) + (x.photos.length ? ' · 📷 ' + x.photos.length : '') + (x.edited ? ' · edited' : '') + '</small></span><span class="tag ' + tag + '">' + esc(x.status) + '</span><span class="rschev" aria-hidden="true">›</span></button>' + (open ? idPanel(x) : '') + '</li>'; };
+      '<small>' + esc([x.by, x.date, x.about, x.kind].join(" · ")) + (x.photos.some(p => !idIsVid(p)) ? ' · 📷 ' + x.photos.filter(p => !idIsVid(p)).length : '') + (x.photos.some(idIsVid) ? ' · 🎬 ' + x.photos.filter(idIsVid).length : '') + (x.edited ? ' · edited' : '') + '</small></span><span class="tag ' + tag + '">' + esc(x.status) + '</span><span class="rschev" aria-hidden="true">›</span></button>' + (open ? idPanel(x) : '') + '</li>'; };
   pane.innerHTML = (ID.form ? idFormHtml() : '') + '<div class="stage"><h2>Suggestions</h2><p class="hint">Something slow, missing or confusing, on this site or in how we work? Tell us.</p>' +
     (ID.form ? '' : '<div class="hoactions idadd"><button type="button" class="primary" data-idnew="1">+ Add a suggestion</button></div>') +
     (ID.err ? '<p class="hostatus err" role="alert">' + esc(ID.err) + '</p>' : '') +
@@ -6241,11 +6243,25 @@ function renderId(){
 }
 async function idLoadPics(ids){
   const s = ID;
-  await Promise.all(ids.filter(p => !s.pics[p]).map(async p => { try{ const o = await callSheet({ action: "ideaPhoto", photo: p }); if(o.result === "success" && /^data:image\//.test(o.url)) s.pics[p] = o.url; }catch(e){} }));
+  await Promise.all(ids.filter(p => !s.pics[p] && !idIsVid(p)).map(async p => { try{ const o = await callSheet({ action: "ideaPhoto", photo: p }); if(o.result === "success" && /^data:image\//.test(o.url)) s.pics[p] = o.url; }catch(e){} }));
   if(s !== ID) return;
-  ids.forEach(p => { if(!s.pics[p]) return; // put the picture in place, so a reply being typed keeps its focus
+  ids.forEach(p => { if(!s.pics[p] || idIsVid(p)) return; // put the picture in place, so a reply being typed keeps its focus
     const b = document.querySelector('[data-idbig="' + p + '"]'), k = document.querySelector('[data-idkeepdel="' + p + '"]'), img = '<img src="' + s.pics[p] + '" alt="Photo">';
     if(b) b.innerHTML = img; if(k && k.previousElementSibling) k.previousElementSibling.outerHTML = img; });
+}
+// Saved videos come back through the script in 4 MB parts, so staff need no Google login to watch them.
+async function idVideo(p, progress){
+  const parts = []; let got = 0, total = 1, mime = "video/mp4";
+  while(got < total){
+    const o = await callSheet({ action: "ideaVideoPart", video: p, start: got }); if(o.result !== "success" || !o.data) throw new Error(o.message || "Could not load the video.");
+    const b = await (await fetch("data:application/octet-stream;base64," + o.data)).blob(); parts.push(b); got += b.size; total = o.total; mime = o.mime || mime; progress(Math.round(got / total * 100));
+  }
+  return URL.createObjectURL(new Blob(parts, { type: mime === "video/quicktime" ? "video/mp4" : mime })); // iPhone .mov: same video inside, and Chrome only tries it as mp4
+}
+function idShow(html){
+  let g = document.getElementById("idPhoto");
+  if(!g){ g = document.createElement("dialog"); g.id = "idPhoto"; document.body.appendChild(g); g.addEventListener("click", e => { if(e.target === g || e.target.closest("button")) g.close(); }); g.addEventListener("close", () => { g.innerHTML = ""; }); }
+  g.innerHTML = html + '<button type="button">Close</button>'; if(!g.open) g.showModal();
 }
 const idPane = document.getElementById("idPane");
 idPane.addEventListener("input", e => { const t = e.target, was = id => ID.reply[id] = ID.reply[id] || (x => ({ status: x.status, reply: x.reply }))(ID.list.find(x => x.id === id));
@@ -6254,24 +6270,35 @@ idPane.addEventListener("input", e => { const t = e.target, was = id => ID.reply
   if(t.dataset.idrt) was(t.dataset.idrt).reply = t.value; });
 idPane.addEventListener("change", async e => { const t = e.target, f = ID.form;
   if(t.dataset.idr && f){ f[t.dataset.idr] = t.value; return; }
-  if(t.dataset.idphoto && f){ const files = [...t.files], room = ID_MAX - f.keep.length - f.photos.length; ID.msg = files.length > room ? "Up to " + ID_MAX + " photos. The extra ones were not added." : "";
-    for(const x of files.slice(0, room)){ try{ f.photos.push(await shrinkPhoto(x)); }catch(err){ ID.msg = x.name + " could not be opened as a photo."; } }
+  if(t.dataset.idphoto && f){ const files = [...t.files], room = ID_MAX - f.keep.length - f.photos.length - f.videos.length; ID.msg = files.length > room ? "Up to " + ID_MAX + " photos and videos. The extra ones were not added." : "";
+    for(const x of files.slice(0, room)){
+      if(/^video\//.test(x.type) || /\.(mov|mp4|m4v)$/i.test(x.name)){ if(x.size > ID_MAX_VIDEO) ID.msg = x.name + " is over 100 MB. Trim it or record a shorter clip."; else f.videos.push({ file: x, url: URL.createObjectURL(x), id: "" }); continue; }
+      try{ f.photos.push(await shrinkPhoto(x)); }catch(err){ ID.msg = x.name + " could not be opened as a photo or video."; } }
     if(ID.form === f) renderId(); } });
 idPane.addEventListener("click", async e => {
   const b = e.target.closest("button"); if(!b) return; const d = b.dataset, f = ID.form;
-  if(d.idnew){ ID.form = { id: "", about: ID_ABOUT[0], kind: ID_KIND[0], text: "", keep: [], photos: [], saveId: uid() }; ID.msg = ""; renderId(); scrollTo(0, 0); return; }
-  if(d.idedit){ const x = ID.list.find(y => y.id === d.idedit); ID.form = { id: x.id, about: x.about, kind: x.kind, text: x.text, keep: x.photos.slice(), photos: [], saveId: uid() }; ID.open = ""; ID.msg = ""; renderId(); scrollTo(0, 0); idLoadPics(x.photos); return; }
-  if(d.idclose){ const x = ID.list.find(y => y.id === f.id), dirty = x ? f.text !== x.text || f.photos.length || f.keep.length !== x.photos.length : f.text.trim() || f.photos.length; if(dirty && !confirm("Close without saving?")) return; ID.form = null; renderId(); return; }
+  if(d.idnew){ ID.form = { id: "", about: ID_ABOUT[0], kind: ID_KIND[0], text: "", keep: [], photos: [], videos: [], saveId: uid() }; ID.msg = ""; renderId(); scrollTo(0, 0); return; }
+  if(d.idedit){ const x = ID.list.find(y => y.id === d.idedit); ID.form = { id: x.id, about: x.about, kind: x.kind, text: x.text, keep: x.photos.slice(), photos: [], videos: [], saveId: uid() }; ID.open = ""; ID.msg = ""; renderId(); scrollTo(0, 0); idLoadPics(x.photos); return; }
+  if(d.idclose){ const x = ID.list.find(y => y.id === f.id), dirty = x ? f.text !== x.text || f.photos.length || f.videos.length || f.keep.length !== x.photos.length : f.text.trim() || f.photos.length || f.videos.length; if(dirty && !confirm("Close without saving?")) return; ID.form = null; renderId(); return; }
   if(d.idphdel){ f.photos.splice(Number(d.idphdel), 1); renderId(); return; }
+  if(d.idviddel){ URL.revokeObjectURL(f.videos.splice(Number(d.idviddel), 1)[0].url); renderId(); return; }
   if(d.idkeepdel){ f.keep = f.keep.filter(p => p !== d.idkeepdel); renderId(); return; }
   if(d.idopen){ ID.open = ID.open === d.idopen ? "" : d.idopen; renderId(); const x = ID.list.find(y => y.id === ID.open); if(x) idLoadPics(x.photos); return; }
-  if(d.idbig){ if(!ID.pics[d.idbig]) return; let g = document.getElementById("idPhoto"); if(!g){ g = document.createElement("dialog"); g.id = "idPhoto"; document.body.appendChild(g); g.addEventListener("click", () => g.close()); }
-    g.innerHTML = '<img src="' + ID.pics[d.idbig] + '" alt="Photo"><button type="button">Close</button>'; g.showModal(); return; }
+  if(d.idbig){ const p = d.idbig, s = ID;
+    if(idIsVid(p) && !s.pics[p]){ if(b.dataset.busy) return; b.dataset.busy = "1"; b.textContent = "Loading…";
+      try{ s.pics[p] = await idVideo(p, n => { b.textContent = "Loading " + n + "%"; }); }catch(err){ toast(err.message || "Could not load the video."); }
+      delete b.dataset.busy; b.innerHTML = '<span class="idvid">▶</span>Play video'; if(s !== ID || !b.isConnected) return; }
+    if(!s.pics[p]) return;
+    idShow(idIsVid(p) ? '<video src="' + s.pics[p] + '" controls autoplay playsinline></video><p class="hint" style="margin:0 0 10px">Not playing? <a href="' + s.pics[p] + '" download="suggestion-video.mp4">Save the video</a> and open it on your device.</p>' : '<img src="' + s.pics[p] + '" alt="Photo">'); return; }
   if(d.idsave){ if(!f.text.trim()){ ID.msg = "Write your suggestion first."; renderId(); return; }
     ID.busy = true; ID.msg = ""; renderId();
-    try{ const out = await callSheet({ action: "ideaSave", saveId: f.saveId, id: f.id, about: f.about, kind: f.kind, text: f.text, keep: f.keep, photos: f.photos });
+    try{
+      for(const v of f.videos) if(!v.id){ // uploaded once: a retry of the save skips it
+        const url = await uploadVideo(v.file, n => { const s = idPane.querySelector("[data-idsave]"); if(s) s.textContent = "Uploading video " + n + "%"; }, { action: "ideaVideoStart" });
+        v.id = (/\/d\/([^/]+)/.exec(url) || [])[1]; if(!v.id) throw new Error("upload"); }
+      const out = await callSheet({ action: "ideaSave", saveId: f.saveId, id: f.id, about: f.about, kind: f.kind, text: f.text, keep: f.keep, photos: f.photos, videos: f.videos.map(v => v.id) });
       if(out.result === "success"){ ID.form = null; toast(f.id ? "Changes saved." : "Thank you, your suggestion is sent."); } else ID.msg = out.message || "Not saved."; }
-    catch(err){ ID.msg = "No connection? Your suggestion is still here, try again."; }
+    catch(err){ ID.msg = /^Video upload/.test(err.message) ? err.message + " Your suggestion is still here, try again." : "No connection? Your suggestion is still here, try again."; }
     ID.busy = false; renderId(); if(!ID.form) loadIdeas(); return; }
   if(d.idreply){ const x = ID.list.find(y => y.id === d.idreply), r = ID.reply[x.id] || x; b.disabled = true;
     try{ const out = await callSheet({ action: "ideaReply", saveId: uid(), id: x.id, status: r.status, reply: r.reply }); if(out.result !== "success"){ alert(out.message || "Not saved."); b.disabled = false; return; } delete ID.reply[x.id]; toast("Saved."); }
