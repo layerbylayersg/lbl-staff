@@ -4295,7 +4295,7 @@ const jobMachine = j => j.serviceType === "MFMS only" ? (j.mfms || "MFMS") : [j.
 let PT = { parts: [], stock: [], loaded: false, loading: false, err: "", job: "", q: "", msg: "", kind: "" };
 async function loadParts(){
   if(PT.loading) return; PT.loading = true;
-  try{ const out = await callSheet({ action:"partsList" }); if(out.result === "success"){ PT.parts = out.parts || []; PT.stock = out.stock || []; PT.loaded = true; PT.err = ""; } else PT.err = out.message || "Could not load parts"; }
+  try{ const out = await callSheet({ action:"partsList" }); if(out.result === "success"){ PT.parts = out.parts || []; PT.stock = out.stock || []; PT.canEdit = !!out.canEdit; PT.loaded = true; PT.err = ""; } else PT.err = out.message || "Could not load parts"; }
   catch(err){ PT.err = "No connection?"; }
   PT.loading = false; partsBadge(); partsRefresh();
 }
@@ -4397,6 +4397,35 @@ function partsBadge(){
   const n = ptToBuy().length, b = document.getElementById("modeRs"); if(!b) return;
   let i = document.getElementById("ptCount"); if(!i){ i = document.createElement("i"); i.id = "ptCount"; i.className = "mcount ptcount"; b.appendChild(i); }
   i.textContent = n; i.hidden = !n; if(typeof renderTabbar === "function") renderTabbar();
+}
+// Admin: swap a part that has not arrived (e.g. original out of stock -> OEM). Shown only once the Apps Script can do it (canEdit).
+let PT_EDIT = "";
+const ptEditBtn = x => PT.canEdit && PT_EDIT !== x.id ? '<button type="button" class="mini" data-ppedit="' + esc(x.id) + '">Change part</button>' : '';
+function ptEditForm(x){
+  if(!PT.canEdit || PT_EDIT !== x.id) return "";
+  const f = (k, label, v, attr, wide) => '<label class="f' + (wide ? ' span2' : '') + '">' + label + '<input data-pe="' + k + '" value="' + esc(v || "") + '" ' + (attr || "") + '></label>';
+  return '<div class="ptedit" style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>Change this part</b>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;min-height:32px"><input type="checkbox" data-pe="oem" style="width:20px;height:20px;flex:none"> Use an OEM part instead of the original</label>' +
+    '<label data-peok hidden style="display:none;gap:8px;align-items:center;min-height:32px"><input type="checkbox" data-pe="customerOk" style="width:20px;height:20px;flex:none"> The customer agreed to OEM</label>' +
+    '<div class="grid" style="margin-top:8px">' + f("part", "Part name", x.part, "", 1) +
+    f("code", "Stock code (pick one or type a new one)", x.code || "PRT-", 'list="peCodes" autocomplete="off"') + f("partNo", "SKU / part number (if any)", x.partNo) +
+    f("cost", "Our cost ($)", x.cost, 'type="number" step="0.01" min="0"') + f("price", "Price to customer ($, part + installation)", x.price, 'type="number" step="0.01" min="0"') +
+    f("link", "Link to the part (if any)", x.link, 'type="url" inputmode="url"', 1) + '</div><datalist id="peCodes">' + PT.stock.map(s => '<option value="' + esc(s.code) + '">' + esc(s.name + " · " + s.qty + " in stock") + '</option>').join("") + '</datalist>' +
+    (x.status === "In quote" ? '<p class="hint">If the quote is still a draft, its line changes too. A sent or accepted quote is never changed.</p>' : '') +
+    '<p class="hostatus err" data-peerr role="alert" hidden></p><div class="jlbtns" style="margin-top:8px"><button type="button" class="primary mini" data-ppeditsave="' + esc(x.id) + '">Save change</button><button type="button" class="mini" data-ppeditclose="1">Back</button></div></div>';
+}
+function ptEditInput(e){
+  const k = e.target.dataset.pe; if(!k) return;
+  const box = e.target.closest(".ptedit"), el = n => box.querySelector('[data-pe="' + n + '"]'), x = PT.parts.find(p => p.id === PT_EDIT); if(!x) return;
+  if(k === "oem"){
+    const on = e.target.checked, ok = box.querySelector("[data-peok]"); ok.hidden = !on; ok.style.display = on ? "flex" : "none"; if(!on) el("customerOk").checked = false;
+    // OEM gets its own code and its own cost / price; unticking puts the original back
+    el("part").value = on && !/\bOEM\b/i.test(x.part) ? x.part + " (OEM)" : x.part;
+    el("code").value = on && x.code && !/-OEM$/.test(x.code) ? x.code.slice(0, 26) + "-OEM" : x.code || "PRT-";
+    ["cost", "price", "partNo", "link"].forEach(n => { el(n).value = on ? "" : x[n] || ""; });
+  }
+  if(k === "code" || k === "oem"){ const s = PT.stock.find(s => s.code === el("code").value.trim().toUpperCase()); // a part we already have: fill in the rest
+    if(s && s.code !== x.code){ el("part").value = s.name; el("cost").value = s.cost || ""; el("price").value = s.price || ""; } }
 }
 let PT_WHO = ""; // To source: which technician ("" = everyone)
 // ----- 3D print orders (from the website's print form) -----
@@ -4901,8 +4930,8 @@ function partsAdminHtml(){
       '<div class="grid" style="margin-top:8px"><label class="f">Stock code<input data-ppcode="' + esc(x.id) + '" value="' + esc(x.code || "PRT-") + '"></label>' +
       '<label class="f">Our cost ($)<input data-ppcost="' + esc(x.id) + '" type="number" step="0.01" value="' + (x.cost || "") + '"></label>' +
       '<label class="f">Price to customer ($, part + installation)<input data-ppprice="' + esc(x.id) + '" type="number" step="0.01" value="' + (x.price || "") + '"></label></div>' +
-      '<div class="jlbtns" style="margin-top:6px"><button type="button" class="primary mini" data-ppsave="' + esc(x.id) + '">Save price</button><button type="button" class="mini" data-ppcancel="' + esc(x.id) + '">Cancel request</button></div></li>';
-  const orderRow = x => '<li class="ptitem">' + head(x) + '<div class="jlbtns" style="margin-top:6px"><i class="reqtag warn">' + esc(ptWaitWhy(x)) + '</i><button type="button" class="primary mini" data-pparrived="' + esc(x.id) + '">Mark arrived</button></div></li>';
+      '<div class="jlbtns" style="margin-top:6px"><button type="button" class="primary mini" data-ppsave="' + esc(x.id) + '">Save price</button><button type="button" class="mini" data-ppcancel="' + esc(x.id) + '">Cancel request</button>' + ptEditBtn(x) + '</div>' + ptEditForm(x) + '</li>';
+  const orderRow = x => '<li class="ptitem">' + head(x) + '<div class="jlbtns" style="margin-top:6px"><i class="reqtag warn">' + esc(ptWaitWhy(x)) + '</i><button type="button" class="primary mini" data-pparrived="' + esc(x.id) + '">Mark arrived</button>' + ptEditBtn(x) + '</div>' + (x.quote && x.quote.indexOf("On draft") !== 0 ? '<small>' + esc(x.quote) + '</small>' : '') + ptEditForm(x) + '</li>';
   const shown = people.filter(n => !PT_WHO || n === PT_WHO);
   const section = n => { const r = reqs.filter(x => who(x) === n), o = order.filter(x => who(x) === n);
     return '<div class="ptgroup"><div class="ptwho"><span class="pfav">' + esc(n.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()) + '</span><div><b>' + esc(n) + (n === ME() ? ' (you)' : '') + '</b><small>' +
@@ -4930,8 +4959,18 @@ function partsAdminHtmlOld(){
       '<div class="jlbtns" style="margin-top:6px"><button type="button" class="primary mini" data-ppsave="' + esc(x.id) + '">Save price</button><button type="button" class="mini" data-ppcancel="' + esc(x.id) + '">Cancel request</button></div></li>').join("") +
     '</ul><p class="hint">After you save a price, the technician sees it on the job and adds it to the draft quote.</p>' + orderHtml + '</div>';
 }
+["dashPane", "rsPane"].forEach(id => document.getElementById(id).addEventListener("input", ptEditInput));
 ["dashPane", "rsPane"].forEach(id => document.getElementById(id).addEventListener("click", async e => {
   const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.ppedit || b.dataset.ppeditclose){ PT_EDIT = b.dataset.ppedit || ""; partsRefresh(); return; }
+  if(b.dataset.ppeditsave){
+    const box = b.closest(".ptedit"), v = k => box.querySelector('[data-pe="' + k + '"]'), fail = m => { const p = box.querySelector("[data-peerr]"); p.textContent = m; p.hidden = false; b.disabled = false; b.textContent = "Save change"; };
+    b.disabled = true; b.textContent = "Saving…";
+    try{ const out = await callSheet({ action:"partEdit", id: b.dataset.ppeditsave, part: v("part").value, code: v("code").value, partNo: v("partNo").value, link: v("link").value, cost: v("cost").value, price: v("price").value, oem: v("oem").checked, customerOk: v("customerOk").checked });
+      if(out.result !== "success"){ fail(out.message || "Not saved."); return; }
+      PT_EDIT = ""; if(out.ok === false) alert("Part changed on the job. " + out.quote); else toast("Part changed to " + out.part + ". " + (out.quote || ""));
+    }catch(err){ fail("No connection? Try again."); return; }
+    loadParts(); return; }
   if(b.dataset.parts){ openParts(b.dataset.parts); return; }
   if(b.dataset.ptwho !== undefined){ PT_WHO = b.dataset.ptwho; partsRefresh(); return; }
   if(b.dataset.goparts){ rsView = "source"; setMode("restock"); scrollTo(0, 0); return; }
