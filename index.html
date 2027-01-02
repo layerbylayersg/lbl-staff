@@ -4408,7 +4408,7 @@ function ptEditForm(x){
     '<label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;min-height:32px"><input type="checkbox" data-pe="oem" style="width:20px;height:20px;flex:none"> Use an OEM part instead of the original</label>' +
     '<label data-peok hidden style="display:none;gap:8px;align-items:center;min-height:32px"><input type="checkbox" data-pe="customerOk" style="width:20px;height:20px;flex:none"> The customer agreed to OEM</label>' +
     '<div class="grid" style="margin-top:8px">' + f("part", "Part name", x.part, "", 1) +
-    f("code", "Stock code (pick one or type a new one)", x.code || "PRT-", 'list="peCodes" autocomplete="off"') + f("partNo", "SKU / part number (if any)", x.partNo) +
+    f("code", "Stock code (pick one or type a new one)", x.code || "PRT-", 'list="peCodes" autocomplete="off"', 1) +
     f("cost", "Our cost ($)", x.cost, 'type="number" step="0.01" min="0"') + f("price", "Price to customer ($, part + installation)", x.price, 'type="number" step="0.01" min="0"') +
     f("link", "Link to the part (if any)", x.link, 'type="url" inputmode="url"', 1) + '</div><datalist id="peCodes">' + PT.stock.map(s => '<option value="' + esc(s.code) + '">' + esc(s.name + " · " + s.qty + " in stock") + '</option>').join("") + '</datalist>' +
     (x.status === "In quote" ? '<p class="hint">If the quote is still a draft, its line changes too. A sent or accepted quote is never changed.</p>' : '') +
@@ -4422,7 +4422,7 @@ function ptEditInput(e){
     // OEM gets its own code and its own cost / price; unticking puts the original back
     el("part").value = on && !/\bOEM\b/i.test(x.part) ? x.part + " (OEM)" : x.part;
     el("code").value = on && x.code && !/-OEM$/.test(x.code) ? x.code.slice(0, 26) + "-OEM" : x.code || "PRT-";
-    ["cost", "price", "partNo", "link"].forEach(n => { el(n).value = on ? "" : x[n] || ""; });
+    ["cost", "price", "link"].forEach(n => { el(n).value = on ? "" : x[n] || ""; });
   }
   if(k === "code" || k === "oem"){ const s = PT.stock.find(s => s.code === el("code").value.trim().toUpperCase()); // a part we already have: fill in the rest
     if(s && s.code !== x.code){ el("part").value = s.name; el("cost").value = s.cost || ""; el("price").value = s.price || ""; } }
@@ -4966,7 +4966,8 @@ function partsAdminHtmlOld(){
   if(b.dataset.ppeditsave){
     const box = b.closest(".ptedit"), v = k => box.querySelector('[data-pe="' + k + '"]'), fail = m => { const p = box.querySelector("[data-peerr]"); p.textContent = m; p.hidden = false; b.disabled = false; b.textContent = "Save change"; };
     b.disabled = true; b.textContent = "Saving…";
-    try{ const out = await callSheet({ action:"partEdit", id: b.dataset.ppeditsave, part: v("part").value, code: v("code").value, partNo: v("partNo").value, link: v("link").value, cost: v("cost").value, price: v("price").value, oem: v("oem").checked, customerOk: v("customerOk").checked });
+    const was = PT.parts.find(p => p.id === b.dataset.ppeditsave); // same part: keep its part number; a different part: drop it
+    try{ const out = await callSheet({ action:"partEdit", id: b.dataset.ppeditsave, part: v("part").value, code: v("code").value, partNo: was && was.part === v("part").value.trim() ? was.partNo : "", link: v("link").value, cost: v("cost").value, price: v("price").value, oem: v("oem").checked, customerOk: v("customerOk").checked });
       if(out.result !== "success"){ fail(out.message || "Not saved."); return; }
       PT_EDIT = ""; if(out.ok === false) alert("Part changed on the job. " + out.quote); else toast("Part changed to " + out.part + ". " + (out.quote || ""));
     }catch(err){ fail("No connection? Try again."); return; }
