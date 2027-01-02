@@ -748,6 +748,11 @@ select.cldseg:focus-visible{outline:2px solid var(--green-600);outline-offset:2p
   @media (max-width:560px){ .exrow{grid-template-columns:48px minmax(0,1fr) auto} .exwho{display:none} .exmeta{grid-column:1/-1} .exmeta .linkbtn{min-height:40px} }
 
   .exlinks{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:14px 0 0;font-size:13.5px} .exlinks a{padding:10px 0;color:var(--green-700)}
+  #idView{display:none} body.mode-id #idView{display:block} body.mode-id #idPane{max-width:820px}
+  body.mode-id .layout,body.mode-id .mobiletabs,body.mode-id #saveStatus,body.mode-id #hoView,body.mode-id #clView,body.mode-id #rsView,body.mode-id #stView,body.mode-id #dashView,body.mode-id #plView,body.mode-id #bbView,body.mode-id #asView,body.mode-id #pmView,body.locked #idView{display:none!important}
+  .idphotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} .idphotos button{width:92px;height:92px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-2);color:var(--muted);font:inherit;font-size:12px} .idphotos img{width:100%;height:100%;object-fit:cover;display:block}
+  .idtext{white-space:pre-wrap;overflow-wrap:anywhere;margin:0} .idreply{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--green-wash);white-space:pre-wrap;overflow-wrap:anywhere}
+  #idPhoto{border:0;border-radius:14px;padding:10px;max-width:96vw;max-height:94vh} #idPhoto img{display:block;max-width:100%;max-height:80vh;margin:0 auto 10px}
   body.mode-pm #pmView{display:block}
   body.mode-pm .layout,body.mode-pm .mobiletabs,body.mode-pm #saveStatus,body.mode-pm #hoView,body.mode-pm #clView,body.mode-pm #rsView,body.mode-pm #stView,body.mode-pm #dashView,body.mode-pm #plView,body.mode-pm #bbView,body.mode-pm #asView,body.locked #pmView{display:none!important}
   .pmcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.04em}
@@ -1243,6 +1248,7 @@ body.locked #qtView{display:none}
     <button type="button" id="modePl" aria-pressed="false">Plans</button>
     <button type="button" id="modeBb" aria-pressed="false">Buyback</button>
     <button type="button" id="modePm" aria-pressed="false" hidden>Promos</button>
+    <button type="button" id="modeId" aria-pressed="false">Suggestions</button>
     <button type="button" id="modeOps" class="after" aria-pressed="false" hidden><span class="lg">Operations</span><span class="sm">Ops</span></button>
   </div>
   <button type="button" class="techsw" id="barTech" role="switch" aria-checked="false" hidden title="Preview the site as a technician"><span class="techsw-t"><i></i></span><span class="techsw-l">Technician view</span></button><button type="button" class="who" id="barWho" hidden title="My account"></button>
@@ -1286,6 +1292,7 @@ body.locked #qtView{display:none}
 <main id="plView"><div class="howrap" id="plPane"></div></main>
 <main id="bbView"><div class="howrap" id="bbPane"></div></main>
 <main id="pmView"><div class="howrap" id="pmPane"></div></main>
+<main id="idView"><div class="howrap" id="idPane"></div></main>
 
 <dialog id="acctDlg" aria-labelledby="acctTitle">
   <header><h2 id="acctTitle">My account</h2><button type="button" id="acctClose">Close</button></header>
@@ -1511,6 +1518,7 @@ function lock(msg, forget){
   ["acctDlg","syncDlg","mailDlg"].forEach(id => { const d = document.getElementById(id); if(d && d.open) d.close(); });
   if(typeof EX === "object" && forget !== false){ EX.list = []; EX.loaded = false; EX.form = null; EX.late = null; EX.msg = null; }
   if(typeof ST === "object"){ ST.list = []; ST.code = null; }
+  if(typeof ID === "object" && forget !== false) ID = idBlank();
   if(typeof PL === "object"){ PL.list = []; PL.loaded = false; PL.open = ""; PL.form = null; }
   if(typeof setPeek === "function") setPeek(false); // never leave the password showing
   document.getElementById("gateMsg").textContent = msg || "";
@@ -3685,7 +3693,7 @@ function hoFill(t){
   return t.replace(/\{(name|quote|machine|specialist)\}/g, (m, k) => vals[k]);
 }
 
-const TECH_MODES = ["dash", "requests", "handover", "report", "takeover", "print", "claim"]; // all a technician (non-admin) can open
+const TECH_MODES = ["dash", "requests", "handover", "report", "takeover", "print", "claim", "ideas"]; // all a technician (non-admin) can open
 function setMode(m){
   if(!isAdmin() && !TECH_MODES.includes(m)) m = "dash"; // Home, Inventory, Ops etc. are for admins only
   if(m === "dash" && isAdmin()) m = "ops"; // admins: Home is the Operations dashboard
@@ -3717,6 +3725,8 @@ function setMode(m){
   document.getElementById("modeBb").setAttribute("aria-pressed", String(m === "buyback"));
   document.body.classList.toggle("mode-pm", m === "promos");
   document.getElementById("modePm").setAttribute("aria-pressed", String(m === "promos"));
+  document.body.classList.toggle("mode-id", m === "ideas");
+  document.getElementById("modeId").setAttribute("aria-pressed", String(m === "ideas"));
   document.getElementById("modeReport").setAttribute("aria-pressed", String(m === "report"));
   document.getElementById("modeHo").setAttribute("aria-pressed", String(m === "handover"));
   document.getElementById("modeTo").setAttribute("aria-pressed", String(m === "takeover"));
@@ -3737,6 +3747,7 @@ function setMode(m){
   if(m === "expenses"){ renderEx(); loadExpenses(); }
   if(m === "buyback"){ renderBb(); loadBb(); }
   if(m === "promos"){ renderPm(); loadPm(); }
+  if(m === "ideas"){ renderId(); loadIdeas(); }
   if(m === "assets"){ renderAs(); loadAssets(); }
   if(m === "plans"){ renderPl(); loadPlans(); }
   else if(typeof rsDemo !== "undefined" && rsDemo){ rsDemo = null; rs = rsBlank(); rsDirty = false; RS.loaded = false; }
@@ -3753,6 +3764,7 @@ document.getElementById("modeAs").addEventListener("click", () => setMode("asset
 document.getElementById("modePl").addEventListener("click", () => setMode("plans"));
 document.getElementById("modeBb").addEventListener("click", () => setMode("buyback"));
 document.getElementById("modePm").addEventListener("click", () => setMode("promos"));
+document.getElementById("modeId").addEventListener("click", () => setMode("ideas"));
 document.getElementById("modeOps").addEventListener("click", () => setMode("ops"));
 document.getElementById("modePrint").addEventListener("click", () => setMode("print"));
 // MDR menu: opens under its button (fixed, so the scrolling phone tab row cannot clip it); closes on pick or outside tap
@@ -3784,6 +3796,7 @@ var TB_ICON = {
   plans: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   assets: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   promos: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  ideas: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.6.6.8 1.2.8 2.4h6c0-1.2.2-1.8.8-2.4A6 6 0 0 0 12 3z"/>',
   buyback: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
   handover: '<path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
   report: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
@@ -3792,13 +3805,13 @@ var TB_ICON = {
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>'
 };
 var TB_NAME = { print: "Prints", dash: "Home", requests: "Jobs", restock: "Inventory", ops: "Ops", claim: "Petrol", expenses: "Expenses", plans: "Plans", assets: "Assets",
-  buyback: "Buyback", promos: "Promos", handover: "Receive", report: "Report", takeover: "Return", staff: "Staff" };
+  buyback: "Buyback", promos: "Promos", ideas: "Suggestions", handover: "Receive", report: "Report", takeover: "Return", staff: "Staff" };
 var TB_MODE = TB_MODE || "report";
 function tbIcon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TB_ICON[k] || "") + '</svg>'; }
 function tbSlots(){ return (isAdmin()) ? ["dash", "requests", "print", "restock"] : ["dash", "requests", "report", "print"]; }
 function tbMore(){
   const shown = tbSlots();
-  return { tools: (isAdmin() ? ["claim"].concat(exOk() ? ["expenses"] : [], ["plans", "assets", "buyback", "promos"]) : ["handover", "takeover", "claim"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
+  return { tools: (isAdmin() ? ["claim"].concat(exOk() ? ["expenses"] : [], ["plans", "assets", "buyback", "promos", "ideas"]) : ["handover", "takeover", "claim", "ideas"]).filter(k => !shown.includes(k)), forms: isAdmin() ? ["handover", "report", "takeover"] : [] };
 }
 function renderTabbar(){
   const bar = document.getElementById("tabbar"); if(!bar || !TB_NAME) return;
@@ -6173,6 +6186,90 @@ function pmPanel(p){
       '<button type="button" data-pmtoggle="' + esc(p.code) + '">' + (p.active ? "Switch off" : "Switch on") + '</button>' +
       '<button type="button" data-pmcopyone="' + esc(p.code) + '">Copy code</button></div></div>';
 }
+// ===== Suggestions: anyone suggests an improvement or feature (site or process), with photos; admins set the status and reply =====
+const ID_ABOUT = ["Staff site", "Work process"], ID_KIND = ["Improvement", "New feature"], ID_STATUS = ["New", "Planned", "Done", "Not now"], ID_MAX = 4;
+function idBlank(){ return { list: [], loaded: false, loading: false, err: "", open: "", form: null, pics: {}, reply: {}, busy: false, msg: "" }; }
+var ID = idBlank();
+const idMine = x => x.by.toLowerCase() === String(ME() || "").toLowerCase();
+async function loadIdeas(){
+  if(ID.loading) return; const s = ID; s.loading = true;
+  try{ const out = await callSheet({ action: "ideas" }); if(out.result === "success"){ s.list = out.ideas || []; s.loaded = true; s.err = ""; } else s.err = out.message || "Could not load suggestions."; }
+  catch(e){ s.err = "No connection? Could not load suggestions."; }
+  s.loading = false; if(!s.form) renderId(); // never redraw while someone is typing
+}
+function idFormHtml(){
+  const f = ID.form, n = f.keep.length + f.photos.length, dis = ID.busy ? " disabled" : "";
+  const chips = (k, list) => '<div class="chips" role="radiogroup">' + list.map(v => '<label class="chip"><input type="radio" name="id' + k + '" data-idr="' + k + '" value="' + v + '"' + (f[k] === v ? " checked" : "") + '>' + v + '</label>').join("") + '</div>';
+  const ph = (src, attr) => '<div class="ph">' + (src ? '<img src="' + src + '" alt="Photo">' : '<span class="hint">Loading…</span>') + '<button type="button" ' + attr + ' aria-label="Remove photo"' + dis + '>×</button></div>';
+  return '<div class="stage"><h2>' + (f.id ? 'Edit your suggestion' : 'New suggestion') + '</h2>' +
+    '<div class="f"><span>What is it about?</span>' + chips("about", ID_ABOUT) + '</div><div class="f" style="margin-top:10px"><span>What kind?</span>' + chips("kind", ID_KIND) + '</div>' +
+    '<label class="f" style="margin-top:10px">Your suggestion<textarea data-idtext="1" rows="5" maxlength="2000" placeholder="What is slow, missing or confusing? What would make it better?">' + esc(f.text) + '</textarea></label>' +
+    '<div class="f" style="margin-top:10px"><span>Photos or screenshots (optional, up to ' + ID_MAX + ')</span><div class="photos">' +
+      f.keep.map(p => ph(ID.pics[p], 'data-idkeepdel="' + esc(p) + '"')).join("") + f.photos.map((p, i) => ph(p, 'data-idphdel="' + i + '"')).join("") +
+      (n < ID_MAX ? '<label class="addph">📷 Add photos<input type="file" accept="image/*" multiple data-idphoto="1"' + dis + '></label>' : '') + '</div></div>' +
+    '<p class="hostatus err" role="alert"' + (ID.msg ? '' : ' hidden') + '>' + esc(ID.msg) + '</p>' +
+    '<div class="hoactions"><button type="button" class="primary" data-idsave="1"' + dis + '>' + (ID.busy ? 'Saving…' : f.id ? 'Save changes' : 'Send suggestion') + '</button><button type="button" data-idclose="1"' + dis + '>Cancel</button></div></div>';
+}
+function idPanel(x){
+  const r = ID.reply[x.id] || { status: x.status, reply: x.reply };
+  return '<div class="rspanel"><p class="idtext">' + esc(x.text) + '</p>' +
+    (x.photos.length ? '<div class="idphotos">' + x.photos.map((p, i) => '<button type="button" data-idbig="' + esc(p) + '" aria-label="Open photo ' + (i + 1) + '">' + (ID.pics[p] ? '<img src="' + ID.pics[p] + '" alt="">' : 'Loading…') + '</button>').join("") + '</div>' : '') +
+    (x.reply ? '<div class="idreply"><b>' + esc(x.replyBy || "Admin") + ':</b> ' + esc(x.reply) + '</div>' : '') +
+    (idMine(x) && x.status !== "Done" ? '<div class="hoactions"><button type="button" data-idedit="' + esc(x.id) + '">Edit</button></div>' : '') +
+    (isAdmin() ? '<div class="grid" style="margin-top:12px"><label class="f">Status<select data-idrs="' + esc(x.id) + '">' + ID_STATUS.map(s => '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>').join("") + '</select></label>' +
+      '<label class="f span2">Reply (everyone can see it)<textarea rows="2" maxlength="500" data-idrt="' + esc(x.id) + '">' + esc(r.reply) + '</textarea></label></div>' +
+      '<div class="hoactions"><button type="button" class="primary" data-idreply="' + esc(x.id) + '"' + (ID.busy ? ' disabled' : '') + '>Save status and reply</button></div>' : '') + '</div>';
+}
+function renderId(){
+  const pane = document.getElementById("idPane"); if(!pane) return;
+  const closed = x => x.status === "Done" || x.status === "Not now", list = ID.list.filter(x => !closed(x)).concat(ID.list.filter(closed));
+  const row = x => { const open = ID.open === x.id, tag = { "New": "warn", "Planned": "", "Done": "ok", "Not now": "off" }[x.status] || "", line = x.text.replace(/\s+/g, " ");
+    return '<li class="rsrow' + (open ? ' open' : '') + '"><button type="button" class="rsrowbtn" data-idopen="' + esc(x.id) + '" aria-expanded="' + open + '"><span class="rsn">' + esc(line.length > 90 ? line.slice(0, 90) + "…" : line) +
+      '<small>' + esc([x.by, x.date, x.about, x.kind].join(" · ")) + (x.photos.length ? ' · 📷 ' + x.photos.length : '') + (x.edited ? ' · edited' : '') + '</small></span><span class="tag ' + tag + '">' + esc(x.status) + '</span><span class="rschev" aria-hidden="true">›</span></button>' + (open ? idPanel(x) : '') + '</li>'; };
+  pane.innerHTML = (ID.form ? idFormHtml() : '') + '<div class="stage"><h2>Suggestions</h2><p class="hint">Something slow, missing or confusing, on this site or in how we work? Tell us.</p>' +
+    (ID.form ? '' : '<div class="hoactions" style="margin:12px 0"><button type="button" class="primary" data-idnew="1">+ Add a suggestion</button></div>') +
+    (ID.err ? '<p class="hostatus err" role="alert">' + esc(ID.err) + '</p>' : '') +
+    (list.length ? '<ul class="rslist">' + list.map(row).join("") + '</ul>' : '<p class="rsempty">' + (ID.loaded ? 'No suggestions yet. Be the first.' : ID.err ? '' : 'Loading…') + '</p>') + '</div>';
+}
+async function idLoadPics(ids){
+  const s = ID;
+  await Promise.all(ids.filter(p => !s.pics[p]).map(async p => { try{ const o = await callSheet({ action: "ideaPhoto", photo: p }); if(o.result === "success" && /^data:image\//.test(o.url)) s.pics[p] = o.url; }catch(e){} }));
+  if(s !== ID) return;
+  ids.forEach(p => { if(!s.pics[p]) return; // put the picture in place, so a reply being typed keeps its focus
+    const b = document.querySelector('[data-idbig="' + p + '"]'), k = document.querySelector('[data-idkeepdel="' + p + '"]'), img = '<img src="' + s.pics[p] + '" alt="Photo">';
+    if(b) b.innerHTML = img; if(k && k.previousElementSibling) k.previousElementSibling.outerHTML = img; });
+}
+const idPane = document.getElementById("idPane");
+idPane.addEventListener("input", e => { const t = e.target, was = id => ID.reply[id] = ID.reply[id] || (x => ({ status: x.status, reply: x.reply }))(ID.list.find(x => x.id === id));
+  if(t.dataset.idtext && ID.form) ID.form.text = t.value;
+  if(t.dataset.idrs) was(t.dataset.idrs).status = t.value;
+  if(t.dataset.idrt) was(t.dataset.idrt).reply = t.value; });
+idPane.addEventListener("change", async e => { const t = e.target, f = ID.form;
+  if(t.dataset.idr && f){ f[t.dataset.idr] = t.value; return; }
+  if(t.dataset.idphoto && f){ const files = [...t.files], room = ID_MAX - f.keep.length - f.photos.length; ID.msg = files.length > room ? "Up to " + ID_MAX + " photos. The extra ones were not added." : "";
+    for(const x of files.slice(0, room)){ try{ f.photos.push(await shrinkPhoto(x)); }catch(err){ ID.msg = x.name + " could not be opened as a photo."; } }
+    if(ID.form === f) renderId(); } });
+idPane.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if(!b) return; const d = b.dataset, f = ID.form;
+  if(d.idnew){ ID.form = { id: "", about: ID_ABOUT[0], kind: ID_KIND[0], text: "", keep: [], photos: [], saveId: uid() }; ID.msg = ""; renderId(); scrollTo(0, 0); return; }
+  if(d.idedit){ const x = ID.list.find(y => y.id === d.idedit); ID.form = { id: x.id, about: x.about, kind: x.kind, text: x.text, keep: x.photos.slice(), photos: [], saveId: uid() }; ID.open = ""; ID.msg = ""; renderId(); scrollTo(0, 0); idLoadPics(x.photos); return; }
+  if(d.idclose){ const x = ID.list.find(y => y.id === f.id), dirty = x ? f.text !== x.text || f.photos.length || f.keep.length !== x.photos.length : f.text.trim() || f.photos.length; if(dirty && !confirm("Close without saving?")) return; ID.form = null; renderId(); return; }
+  if(d.idphdel){ f.photos.splice(Number(d.idphdel), 1); renderId(); return; }
+  if(d.idkeepdel){ f.keep = f.keep.filter(p => p !== d.idkeepdel); renderId(); return; }
+  if(d.idopen){ ID.open = ID.open === d.idopen ? "" : d.idopen; renderId(); const x = ID.list.find(y => y.id === ID.open); if(x) idLoadPics(x.photos); return; }
+  if(d.idbig){ if(!ID.pics[d.idbig]) return; let g = document.getElementById("idPhoto"); if(!g){ g = document.createElement("dialog"); g.id = "idPhoto"; document.body.appendChild(g); g.addEventListener("click", () => g.close()); }
+    g.innerHTML = '<img src="' + ID.pics[d.idbig] + '" alt="Photo"><button type="button">Close</button>'; g.showModal(); return; }
+  if(d.idsave){ if(!f.text.trim()){ ID.msg = "Write your suggestion first."; renderId(); return; }
+    ID.busy = true; ID.msg = ""; renderId();
+    try{ const out = await callSheet({ action: "ideaSave", saveId: f.saveId, id: f.id, about: f.about, kind: f.kind, text: f.text, keep: f.keep, photos: f.photos });
+      if(out.result === "success"){ ID.form = null; toast(f.id ? "Changes saved." : "Thank you, your suggestion is sent."); } else ID.msg = out.message || "Not saved."; }
+    catch(err){ ID.msg = "No connection? Your suggestion is still here, try again."; }
+    ID.busy = false; renderId(); if(!ID.form) loadIdeas(); return; }
+  if(d.idreply){ const x = ID.list.find(y => y.id === d.idreply), r = ID.reply[x.id] || x; b.disabled = true;
+    try{ const out = await callSheet({ action: "ideaReply", saveId: uid(), id: x.id, status: r.status, reply: r.reply }); if(out.result !== "success"){ alert(out.message || "Not saved."); b.disabled = false; return; } delete ID.reply[x.id]; toast("Saved."); }
+    catch(err){ alert("No connection? Try again."); b.disabled = false; return; }
+    loadIdeas(); return; }
+});
 function renderPm(){
   const pane = document.getElementById("pmPane"); if(!pane) return;
   const tab = (v, t) => '<button type="button" role="tab" data-pmview="' + v + '" aria-selected="' + (PM.view === v) + '">' + t + '</button>';
