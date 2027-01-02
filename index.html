@@ -7637,6 +7637,29 @@ function rsStatus2(kind, msg){ rsMsg2 = msg ? { kind, msg, code: rsOut.code } : 
 // tapped replaced that button mid-tap and the tap was lost (type "SGD paid", tap Save, nothing happened).
 let rsLater = 0;
 function rsRenderSoon(){ clearTimeout(rsLater); rsLater = setTimeout(rsRenderKeep, 400); }
+// iPhone resets or closes the keyboard when the box being typed in is replaced. These panes redraw on every
+// keystroke, so while one of their search boxes has the focus, everything around it is swapped and the box stays.
+const KEEP_BOX = ["rssfind", "prfind", "rsfind", "rsusedfind", "bbfind", "pmfind"];
+["rsPane", "bbPane", "pmPane"].forEach(id => {
+  const pane = document.getElementById(id), native = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  if(!pane) return;
+  Object.defineProperty(pane, "innerHTML", { configurable: true, get(){ return native.get.call(pane); }, set(html){
+    const box = document.activeElement, key = box && pane.contains(box) && KEEP_BOX.find(k => box.dataset[k] !== undefined);
+    const t = document.createElement("template"); if(key) t.innerHTML = html;
+    const twin = key && t.content.querySelector("[data-" + key + "]"), up = (n, top) => { const p = []; for(; n !== top; n = n.parentNode) p.push(n); return p; };
+    const mine = twin ? up(box, pane) : [], next = twin ? up(twin, t.content) : [];
+    if(!twin || mine.length !== next.length || mine.some((n, i) => n.tagName !== next[i].tagName)) return native.set.call(pane, html); // another screen: redraw it all
+    mine.forEach((n, i) => {
+      const m = next[i], p = n.parentNode, before = [], after = [];
+      for(let s = m.previousSibling; s; s = s.previousSibling) before.unshift(s);
+      for(let s = m.nextSibling; s; s = s.nextSibling) after.push(s);
+      [...p.childNodes].forEach(c => { if(c !== n) c.remove(); });
+      n.before(...before); n.after(...after);
+      if(i){ [...n.attributes].forEach(a => { if(!m.hasAttribute(a.name)) n.removeAttribute(a.name); }); [...m.attributes].forEach(a => { if(n.getAttribute(a.name) !== a.value) n.setAttribute(a.name, a.value); }); }
+    });
+    if(box.value !== twin.value) box.value = twin.value; // e.g. cleared with the ×
+  } });
+});
 function rsRenderKeep(){
   clearTimeout(rsLater); rsLater = 0;
   const a = document.activeElement, sig = el => el.id || ["rs", "rsi", "k", "rse", "rso", "rssfind", "prfind", "prprice", "prdir"].map(k => el.dataset[k] || "").join("|");
